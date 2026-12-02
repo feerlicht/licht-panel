@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  LICHT PANEL v3.2 - install-remote.sh
+#  LICHT PANEL v3.3 - install-remote.sh
 #  Instalador remoto en UNA LINEA, estilo Golbert, SIN llave ni licencia.
 #
 #  Uso (como root, en Termius, en una VPS limpia con Ubuntu 24.04):
@@ -8,13 +8,10 @@
 #    wget -O install-remote.sh https://raw.githubusercontent.com/feerlicht/licht-panel/main/install-remote.sh && \
 #    chmod +x install-remote.sh && ./install-remote.sh
 #
-#  ANTES de usarlo, Fernando tiene que crear su propio repo publico
-#  en GitHub llamado "licht-panel", subir ahi el contenido de la
-#  carpeta feerlicht-panel-v3/ (panel.sh, install.sh, README.md y
-#  core/), y reemplazar feerlicht por su nombre de usuario de
-#  GitHub en la linea de abajo Y en el comando de una linea.
-#  No hay ningun usuario inventado aqui: feerlicht es un marcador
-#  que NO funciona hasta que se reemplaza por el usuario real.
+#  El repo ya existe: https://github.com/feerlicht/licht-panel
+#  (publico, con panel.sh, install.sh, README.md y core/).
+#  GITHUB_USER ya esta puesto en "feerlicht" abajo; si el repo
+#  cambia de usuario, cambia tambien esa linea.
 #
 #  Lo que hace este script:
 #    1) Revisa que se corre como root.
@@ -31,16 +28,15 @@
 # ============================================================================
 set -u
 
-# --- EL UNICO VALOR A CAMBIAR: tu usuario de GitHub ---------------------------
-# Reemplaza feerlicht por tu nombre de usuario de GitHub, sin < >.
-# Ejemplo: si tu usuario es "tu-usuario", queda GITHUB_USER="tu-usuario".
+# --- Usuario de GitHub (repo feerlicht/licht-panel) ---------------------------
+# Si el repo cambia de usuario, cambia GITHUB_USER aqui.
 GITHUB_USER="feerlicht"
 REPO_NAME="licht-panel"
 BRANCH="main"
 DEST_DIR="/root/licht-panel"
 
 if [ -z "$GITHUB_USER" ]; then
-  echo "ERROR: primero reemplaza feerlicht por tu usuario de GitHub"
+  echo "ERROR: GITHUB_USER esta vacio en install-remote.sh"
   echo "en este archivo (linea GITHUB_USER) y en el comando de una"
   echo "linea. Ver README.md, seccion 'Instalacion en una linea'."
   exit 1
@@ -52,7 +48,7 @@ if [ "$(id -u)" != "0" ]; then
 fi
 
 echo "=============================================================="
-echo "  LICHT PANEL v3.2 - Instalador remoto (sin licencia)"
+echo "  LICHT PANEL v3.3 - Instalador remoto (sin licencia)"
 echo "  Repo: https://github.com/$GITHUB_USER/$REPO_NAME"
 echo "=============================================================="
 
@@ -84,7 +80,7 @@ fi
 if [ "$DESCARGADO" = "0" ] || [ ! -f "$DEST_DIR/panel.sh" ] || [ ! -d "$DEST_DIR/core" ]; then
   echo "ERROR: no se pudo bajar el panel de https://github.com/$GITHUB_USER/$REPO_NAME"
   echo "Revisa que el repo sea PUBLICO, que se llame $REPO_NAME, que tenga"
-  echo "panel.sh, install.sh y core/ en la raiz, y que feerlicht sea tu usuario."
+  echo "panel.sh, install.sh y core/ en la raiz."
   exit 1
 fi
 
@@ -93,7 +89,7 @@ cd "$DEST_DIR" || exit 1
 bash install.sh || { echo "ERROR: install.sh fallo."; exit 1; }
 
 echo ""
-echo "[OK] LICHT PANEL v3.2 instalado desde GitHub."
+echo "[OK] LICHT PANEL v3.3 instalado desde GitHub."
 echo ""
 echo "Siguientes pasos:"
 echo "  1) Abre el panel:  feerlicht"

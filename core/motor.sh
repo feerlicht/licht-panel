@@ -197,14 +197,25 @@ generar_haproxy_cfg() {
     echo "    use_backend trojan_grpc if is_trojan_grpc"
     echo "    default_backend vmess_grpc"
     echo ""
+    # Backends TCP (los usa el frontend multi_front, modo tcp).
     for _b in "ssh_ws 127.0.0.1:10015" "ssh_direct 127.0.0.1:22" \
              "vless_ws 127.0.0.1:10002" "vmess_ws 127.0.0.1:10001" \
              "trojan_ws 127.0.0.1:10003" "ss_ws 127.0.0.1:10004" \
-             "vless_xhttp 127.0.0.1:10005" "vmess_grpc 127.0.0.1:10011" \
-             "vless_grpc 127.0.0.1:10012" "trojan_grpc 127.0.0.1:10007"; do
+             "vless_xhttp 127.0.0.1:10005"; do
       set -- $_b
       echo "backend $1"
       echo "    mode tcp"
+      echo "    server $1 $2 check"
+      echo ""
+    done
+    # Backends gRPC: los usa grpc_front, que es modo http, asi que
+    # estos backends TAMBIEN tienen que ser modo http. Con modo tcp
+    # HAProxy rechaza la config: "tries to use incompatible tcp backend".
+    for _b in "vmess_grpc 127.0.0.1:10011" "vless_grpc 127.0.0.1:10012" \
+             "trojan_grpc 127.0.0.1:10007"; do
+      set -- $_b
+      echo "backend $1"
+      echo "    mode http"
       echo "    server $1 $2 check"
       echo ""
     done

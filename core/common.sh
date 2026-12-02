@@ -1,5 +1,53 @@
-# LICHT PANEL v3.2 - core/common.sh
+# LICHT PANEL v3.3 - core/common.sh
 # Utilidades, config, cabecera y contadores. Sin licencias ni tokens.
+
+
+# --- Colores neon (estilo Golbert, codigo propio) ---------------------------
+# Solo decoracion: no cambia ningun texto, numero de menu ni funcion.
+# Si la salida no es una terminal (tuberia/archivo) o NO_COLOR esta
+# puesto, los colores quedan vacios y el texto sale plano y legible.
+# FORCE_COLOR=1 los fuerza tambien sin terminal (para pruebas).
+if [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != "dumb" ] && { [ -t 1 ] || [ -n "${FORCE_COLOR:-}" ]; }; then
+  NEON_RESET=$'\033[0m'
+  NEON_BOLD=$'\033[1m'
+  NEON_DIM=$'\033[2m'
+  NEON_CYAN=$'\033[1;36m'
+  NEON_MAGENTA=$'\033[1;35m'
+  NEON_YELLOW=$'\033[1;33m'
+  NEON_GREEN=$'\033[1;32m'
+  NEON_RED=$'\033[1;31m'
+  NEON_BLUE=$'\033[1;34m'
+  NEON_WHITE=$'\033[1;37m'
+else
+  NEON_RESET=''; NEON_BOLD=''; NEON_DIM=''
+  NEON_CYAN=''; NEON_MAGENTA=''; NEON_YELLOW=''; NEON_GREEN=''
+  NEON_RED=''; NEON_BLUE=''; NEON_WHITE=''
+fi
+
+linea_neon() {
+  # linea_neon <color> : separador de 62 '=' en ese color (por defecto magenta).
+  local c="${1:-$NEON_MAGENTA}"
+  printf '%s%s%s\n' "$c" "==============================================================" "$NEON_RESET"
+}
+
+estado_neon() {
+  # estado_neon <[ON]|[OFF]|[--]> : mismo texto, [ON] verde, [OFF] rojo, resto gris.
+  case "$1" in
+    '[ON]') printf '%s%s%s' "$NEON_GREEN" "$1" "$NEON_RESET" ;;
+    '[OFF]') printf '%s%s%s' "$NEON_RED" "$1" "$NEON_RESET" ;;
+    *) printf '%s%s%s' "$NEON_DIM" "$1" "$NEON_RESET" ;;
+  esac
+}
+
+banner_licht() {
+  # Banner ASCII propio, solo con caracteres ASCII (seguro en Termius).
+  printf '%s%s%s\n' "$NEON_CYAN" "  _     ___ ____ _   _ _____" "$NEON_RESET"
+  printf '%s%s%s\n' "$NEON_CYAN" " | |   |_ _/ ___| | | |_   _|" "$NEON_RESET"
+  printf '%s%s%s\n' "$NEON_MAGENTA" " | |    | | |   | |_| | | |" "$NEON_RESET"
+  printf '%s%s%s\n' "$NEON_MAGENTA" " | |___ | | |___|  _  | | |" "$NEON_RESET"
+  printf '%s%s%s\n' "$NEON_YELLOW" " |_____|___\____|_| |_| |_|" "$NEON_RESET"
+  printf '%s%s%s\n' "$NEON_BOLD" "  FEERLICHT VPS PREMIUM" "$NEON_RESET"
+}
 
 pausa() {
   [ "$TESTMODE" = "1" ] && return 0
@@ -201,7 +249,7 @@ usuarios_en_linea() {
   who 2>/dev/null | awk '{print $1}' | sort -u | wc -l | tr -d ' '
 }
 
-# --- Cabecera principal (estilo Golbert) ------------------------------------
+# --- Cabecera principal (estilo Golbert, neon v3.3) ---------------------------
 
 cabecera() {
   clear
@@ -211,21 +259,22 @@ cabecera() {
   cpu_ram="$(free -m 2>/dev/null | awk 'NR==2 {print $3"M/"$2"M"}')"
   [ -z "$cpu_ram" ] && cpu_ram="-"
   ip_pub="${VPS_IP:-sin detectar}"
-  echo "=============================================================="
-  echo "  $PANEL_NOMBRE"
-  echo "=============================================================="
-  echo "  OS      : $os"
-  echo "  IP      : $ip_pub"
-  echo "  Dominio : ${DOMAIN:-sin configurar (opcion 6, luego 1)}"
-  echo "  CPU/RAM : carga $(uptime 2>/dev/null | awk -F'load average:' '{print $2}' | cut -d, -f1) / RAM $cpu_ram"
-  echo "  Usuarios: $(contar_ssh total) Creados / $(usuarios_en_linea) En Linea"
-  echo "  Cuentas : SSH: $(contar_ssh total)  VMESS: $(contar_xray vmess)  VLESS: $(contar_xray vless)  TROJAN: $(contar_xray trojan)"
-  echo "--------------------------------------------------------------"
-  echo "  SSH $(servicio_estado ssh)  HAPROXY $(servicio_estado haproxy)  XRAY $(servicio_estado feerlicht-xray-vmess)  NGINX $(servicio_estado nginx)"
-  echo "  SSH-WS $(servicio_estado "ssh-ws")  SSL/TLS $(servicio_estado haproxy)"
-  echo "  HCR [OFF]  E-PROXY [OFF]  SLOWDNS [OFF]  HYSTERIA [OFF]"
-  echo "  WIREGUARD [OFF]  ZIVPN [OFF]  BADVPN [OFF]"
-  echo "=============================================================="
+  linea_neon "$NEON_MAGENTA"
+  banner_licht
+  printf '%s  %s%s\n' "$NEON_BOLD" "$PANEL_NOMBRE" "$NEON_RESET"
+  linea_neon "$NEON_CYAN"
+  printf '%s  OS      : %s%s%s\n' "$NEON_CYAN" "$NEON_WHITE" "$os" "$NEON_RESET"
+  printf '%s  IP      : %s%s%s\n' "$NEON_CYAN" "$NEON_YELLOW" "$ip_pub" "$NEON_RESET"
+  printf '%s  Dominio : %s%s%s\n' "$NEON_CYAN" "$NEON_WHITE" "${DOMAIN:-sin configurar (opcion 6, luego 1)}" "$NEON_RESET"
+  printf '%s  CPU/RAM : %s%s%s\n' "$NEON_CYAN" "$NEON_WHITE" "carga $(uptime 2>/dev/null | awk -F'load average:' '{print $2}' | cut -d, -f1) / RAM $cpu_ram" "$NEON_RESET"
+  printf '%s  Usuarios: %s%s Creados / %s En Linea%s\n' "$NEON_CYAN" "$NEON_WHITE" "$(contar_ssh total)" "$(usuarios_en_linea)" "$NEON_RESET"
+  printf '%s  Cuentas : %sSSH: %s  VMESS: %s  VLESS: %s  TROJAN: %s%s\n' "$NEON_CYAN" "$NEON_WHITE" "$(contar_ssh total)" "$(contar_xray vmess)" "$(contar_xray vless)" "$(contar_xray trojan)" "$NEON_RESET"
+  linea_neon "$NEON_MAGENTA"
+  printf '  SSH %s  HAPROXY %s  XRAY %s  NGINX %s\n' "$(estado_neon "$(servicio_estado ssh)")" "$(estado_neon "$(servicio_estado haproxy)")" "$(estado_neon "$(servicio_estado feerlicht-xray-vmess)")" "$(estado_neon "$(servicio_estado nginx)")"
+  printf '  SSH-WS %s  SSL/TLS %s\n' "$(estado_neon "$(servicio_estado "ssh-ws")")" "$(estado_neon "$(servicio_estado haproxy)")"
+  printf '  HCR %s  E-PROXY %s  SLOWDNS %s  HYSTERIA %s\n' "$(estado_neon "[OFF]")" "$(estado_neon "[OFF]")" "$(estado_neon "[OFF]")" "$(estado_neon "[OFF]")"
+  printf '  WIREGUARD %s  ZIVPN %s  BADVPN %s\n' "$(estado_neon "[OFF]")" "$(estado_neon "[OFF]")" "$(estado_neon "[OFF]")"
+  linea_neon "$NEON_CYAN"
   echo ""
 }
 

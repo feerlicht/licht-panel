@@ -1,4 +1,4 @@
-# LICHT PANEL v3.2 - core/menu.sh
+# LICHT PANEL v3.3 - core/menu.sh
 # Menu principal (LICHT PANEL, estilo Golbert v2.3 / FEERLICHT v2, simple Termius).
 
 
@@ -6,17 +6,18 @@ menu_principal() {
   local op
   while true; do
     cabecera
-    echo "  [1] GESTION DE CUENTAS SSH / VPN"
-    echo "  [2] ADMINISTRACION SSH (Usuarios, Limite, HWID)"
-    echo "  [3] ADMINISTRACION XRAY / V2RAY (VMess, VLESS, Trojan)"
-    echo "  [4] INSTALADORES Y GESTOR DE PROTOCOLOS (Motor HAProxy+Xray+SSH-WS)"
-    echo "  [5] SISTEMA Y SEGURIDAD (Firewall, Puertos, Specs, Speedtest)"
-    echo "  [6] DOMINIO Y BANNER (sin bot ni panel web)"
-    echo "  [7] AJUSTES DEL PANEL (Actualizar, Root, Idioma)"
-    echo "  [88] DESINSTALAR SCRIPT"
-    echo "  [0] SALIR"
-    echo "=============================================================="
-    read -r -p "Selecciona una opcion: " op
+    printf '%s  [1] %s%s%s\n' "$NEON_CYAN" "$NEON_BOLD" "GESTION DE CUENTAS SSH / VPN" "$NEON_RESET"
+    printf '%s  [2] %s%s%s\n' "$NEON_MAGENTA" "$NEON_BOLD" "ADMINISTRACION SSH (Usuarios, Limite, HWID)" "$NEON_RESET"
+    printf '%s  [3] %s%s%s\n' "$NEON_YELLOW" "$NEON_BOLD" "ADMINISTRACION XRAY / V2RAY (VMess, VLESS, Trojan)" "$NEON_RESET"
+    printf '%s  [4] %s%s%s\n' "$NEON_GREEN" "$NEON_BOLD" "INSTALADORES Y GESTOR DE PROTOCOLOS (Motor HAProxy+Xray+SSH-WS)" "$NEON_RESET"
+    printf '%s  [5] %s%s%s\n' "$NEON_BLUE" "$NEON_BOLD" "SISTEMA Y SEGURIDAD (Firewall, Puertos, Specs, Speedtest)" "$NEON_RESET"
+    printf '%s  [6] %s%s%s\n' "$NEON_CYAN" "$NEON_BOLD" "DOMINIO Y BANNER (sin bot ni panel web)" "$NEON_RESET"
+    printf '%s  [7] %s%s%s\n' "$NEON_MAGENTA" "$NEON_BOLD" "AJUSTES DEL PANEL (Actualizar, Root, Idioma)" "$NEON_RESET"
+    printf '%s  [88] %s%s%s\n' "$NEON_RED" "$NEON_BOLD" "DESINSTALAR SCRIPT" "$NEON_RESET"
+    printf '%s  [0] %s%s%s\n' "$NEON_YELLOW" "$NEON_BOLD" "SALIR" "$NEON_RESET"
+    linea_neon "$NEON_MAGENTA"
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
     case "$op" in
       1) menu_ssh ;;
       2) menu_ssh ;;

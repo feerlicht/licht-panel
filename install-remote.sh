@@ -5,15 +5,15 @@
 #
 #  Uso (como root, en Termius, en una VPS limpia con Ubuntu 24.04):
 #    apt update -y && apt install -y wget curl unzip git && \
-#    wget -O install-remote.sh https://raw.githubusercontent.com/<USUARIO>/licht-panel/main/install-remote.sh && \
+#    wget -O install-remote.sh https://raw.githubusercontent.com/feerlicht/licht-panel/main/install-remote.sh && \
 #    chmod +x install-remote.sh && ./install-remote.sh
 #
 #  ANTES de usarlo, Fernando tiene que crear su propio repo publico
 #  en GitHub llamado "licht-panel", subir ahi el contenido de la
 #  carpeta feerlicht-panel-v3/ (panel.sh, install.sh, README.md y
-#  core/), y reemplazar <USUARIO> por su nombre de usuario de
+#  core/), y reemplazar feerlicht por su nombre de usuario de
 #  GitHub en la linea de abajo Y en el comando de una linea.
-#  No hay ningun usuario inventado aqui: <USUARIO> es un marcador
+#  No hay ningun usuario inventado aqui: feerlicht es un marcador
 #  que NO funciona hasta que se reemplaza por el usuario real.
 #
 #  Lo que hace este script:
@@ -32,15 +32,15 @@
 set -u
 
 # --- EL UNICO VALOR A CAMBIAR: tu usuario de GitHub ---------------------------
-# Reemplaza <USUARIO> por tu nombre de usuario de GitHub, sin < >.
+# Reemplaza feerlicht por tu nombre de usuario de GitHub, sin < >.
 # Ejemplo: si tu usuario es "tu-usuario", queda GITHUB_USER="tu-usuario".
-GITHUB_USER="<USUARIO>"
+GITHUB_USER="feerlicht"
 REPO_NAME="licht-panel"
 BRANCH="main"
 DEST_DIR="/root/licht-panel"
 
-if [ "$GITHUB_USER" = "<USUARIO>" ] || [ -z "$GITHUB_USER" ]; then
-  echo "ERROR: primero reemplaza <USUARIO> por tu usuario de GitHub"
+if [ -z "$GITHUB_USER" ]; then
+  echo "ERROR: primero reemplaza feerlicht por tu usuario de GitHub"
   echo "en este archivo (linea GITHUB_USER) y en el comando de una"
   echo "linea. Ver README.md, seccion 'Instalacion en una linea'."
   exit 1
@@ -84,7 +84,7 @@ fi
 if [ "$DESCARGADO" = "0" ] || [ ! -f "$DEST_DIR/panel.sh" ] || [ ! -d "$DEST_DIR/core" ]; then
   echo "ERROR: no se pudo bajar el panel de https://github.com/$GITHUB_USER/$REPO_NAME"
   echo "Revisa que el repo sea PUBLICO, que se llame $REPO_NAME, que tenga"
-  echo "panel.sh, install.sh y core/ en la raiz, y que <USUARIO> sea tu usuario."
+  echo "panel.sh, install.sh y core/ en la raiz, y que feerlicht sea tu usuario."
   exit 1
 fi
 

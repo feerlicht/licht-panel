@@ -3,31 +3,19 @@
 Handshake RFC6455 (Sec-WebSocket-Accept) si viene Sec-WebSocket-Key;
 sin llave responde 101 simple (payload HTTP Custom).
 
+Soporta payload doble estilo Venom (v3.6+):
+  HEAD /cdn-cgi/trace ... Expect: 100-continue
+  NIGX-RAY / HTTP/1.1 + X-Pass:...
+Si detecta dos peticiones consecutivas responde 100 Continue a la
+primera y procesa la segunda para el 101. Compatible con el payload
+de Venom y con payloads normales de un solo request.
+
 v3.5 (fix SSL/TLS Proxy + Custom Payload, 2026-12-03, Ohio y Ocean):
 Despues del 101 el cliente (HTTP Injector) espera SSH CRUDO, no
-frames WebSocket. v3.4 reempaquetaba las respuestas de sshd en
-frames binarios 0x82, y el Injector las leia como si fueran un
-paquete SSH: el primer frame empezaba con bytes que no son
-"SSH-2.0-", y fallaba con "Illegal packet size (Packet Length:
-1231976033) (Packet Content: Inval)" -- 1231976033 es 0x496E7661,
-ASCII "Inva", o sea, no era un banner SSH limpio.
-Ahora, estilo Golbert (04-sshws-proxy.txt, relay() +
-_find_ssh_offset()): despues del 101 se lee el primer dato del
-cliente, si viene en un frame WebSocket se desempaqueta (unmask,
-126/127, ping->pong), se busca "SSH-" en lo desempaquetado y se
-pasa a sshd SOLO desde ahi; despues de eso el relevo es CRUDO en
-los dos sentidos (pipe), sin reempaquetar nada en frames. El
-banner de sshd llega al cliente tal cual, "SSH-2.0-...", y el
-cliente lo entiende. Si el cliente no manda nada en 5 s (espera
-el banner del servidor), el relevo crudo empieza vacio y el
-banner de sshd pasa igual.
-v3.6 (2026-12-03, ruta DARNIX): este archivo NO cambia. El cambio
-esta en core/motor.sh y core/sshws.sh: HAProxy manda el SSH-2.0
-crudo directo a sshd:2222, sshd escucha en 22/2222/2223, y ssh-ws
-usa el binario /usr/bin/ssh-ws si ya esta en el VPS; si no esta,
-sigue este Python. Puertos, 101 con "Server: cloudflare", timeouts
-y helpers sin cambio: 127.0.0.1:10015,10080 -> SSH 127.0.0.1:22,
-buffer 65536, idle 600 s. Heredado de FEERLICHT v1.4 (Ohio)."""
+frames WebSocket. El relevo es CRUDO en los dos sentidos (pipe).
+v3.6 (ruta DARNIX + soporte NIGX-RAY): HAProxy detecta NIGX-RAY /
+X-Pass y manda a este proxy. El binario /usr/bin/ssh-ws (si existe)
+tiene prioridad; si no, se usa este Python."""
 import base64, hashlib, os, socket, struct, sys, threading
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 # v3.2 (del analisis 04-sshws-proxy.txt): el proxy escucha en
@@ -166,17 +154,53 @@ def _decode_initial_ssh(client):
     return bytes(payload_acc) if payload_acc else None
 
 def handle(client, ssh_port=22):
+    """Soporta payload normal y payload doble estilo Venom
+    (HEAD /cdn-cgi/trace + NIGX-RAY + X-Pass).
+    Si detecta doble petición responde 100 Continue a la primera
+    y procesa la segunda como la real para el 101."""
     try:
         buf = b""
         while b"\r\n\r\n" not in buf:
             c = client.recv(4096)
             if not c: client.close(); return
             buf += c
-            if len(buf) > 8192: client.close(); return
+            if len(buf) > 16384: client.close(); return
+
+        # --- Soporte payload doble (Venom / NIGX-RAY) ---
+        # Si después del primer \r\n\r\n hay otra petición HTTP
+        # (típico HEAD + NIGX-RAY), respondemos 100 Continue y
+        # usamos la segunda petición para el handshake.
+        if b"\r\n\r\n" in buf:
+            first_part, remaining = buf.split(b"\r\n\r\n", 1)
+            remaining_stripped = remaining.lstrip(b"\r\n")
+            is_double = (
+                remaining_stripped.startswith((
+                    b"NIGX-RAY", b"GET ", b"HEAD ", b"POST ",
+                    b"PUT ", b"OPTIONS ", b"CONNECT "
+                ))
+                or b"NIGX-RAY" in remaining
+                or b"X-Pass:" in remaining
+            )
+            if is_double:
+                # Contestar el Expect: 100-continue de la primera petición
+                try:
+                    client.sendall(b"HTTP/1.1 100 Continue\r\n\r\n")
+                except OSError:
+                    pass
+                buf = remaining
+                # Asegurar que tenemos el final de headers de la segunda
+                while b"\r\n\r\n" not in buf:
+                    c = client.recv(4096)
+                    if not c: break
+                    buf += c
+                    if len(buf) > 16384: break
+
         headers = {}
         for line in buf.decode("iso-8859-1", errors="ignore").split("\r\n")[1:]:
             if ":" in line:
-                k, v = line.split(":", 1); headers[k.strip().lower()] = v.strip()
+                k, v = line.split(":", 1)
+                headers[k.strip().lower()] = v.strip()
+
         ssh = socket.create_connection(("127.0.0.1", ssh_port), timeout=10)
         resp = (b"HTTP/1.1 101 Switching Protocols\r\n"
                 b"Upgrade: websocket\r\nConnection: Upgrade\r\n"
@@ -188,21 +212,22 @@ def handle(client, ssh_port=22):
         proto = headers.get("sec-websocket-protocol", "")
         if proto:
             first = proto.split(",")[0].strip()
-            if first: resp += ("Sec-WebSocket-Protocol: " + first + "\r\n").encode()
+            if first:
+                resp += ("Sec-WebSocket-Protocol: " + first + "\r\n").encode()
         resp += b"\r\n"
         client.sendall(resp)
-        # v3.5: decodificar el primer dato (WS o crudo, cortar a
-        # "SSH-") y de ahi en adelante relevo CRUDO en ambos
-        # sentidos. Ya no se reempaquetan las respuestas de sshd
-        # en frames 0x82: el Injector las espera crudas.
+
+        # Después del 101: relevo crudo (SSH banner limpio)
         first = _decode_initial_ssh(client)
         t1 = threading.Thread(target=pipe, args=(client, ssh, first or b""), daemon=True)
         t2 = threading.Thread(target=pipe, args=(ssh, client), daemon=True)
         t1.start(); t2.start(); t1.join(); t2.join()
-    except OSError: pass
+    except OSError:
+        pass
     finally:
         try: client.close()
         except OSError: pass
+
 
 def main():
     """Escucha en todos los puertos de SSHWS_PORTS (def. 10015,10080).

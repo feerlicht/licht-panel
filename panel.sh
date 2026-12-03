@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  FEERLICHT - PANEL DE CONTROL VPS  v3.5 (MODULAR, simple, solo Termius)
+#  FEERLICHT - PANEL DE CONTROL VPS  v3.6 (MODULAR, simple, solo Termius)
 #  Panel propio, escrito desde cero para Ubuntu 24.04 en DigitalOcean
 #  (Droplet, usuario root, instalacion limpia). Sin llave de licencia,
 #  sin codigo de Golbert (no lo tenemos) y sin copiar DARNIX.
@@ -42,7 +42,7 @@
 #    HAProxy frontend multi_front: 80 + 443 (TLS, cert /etc/haproxy/<dominio>.pem)
 #      -> gRPC a grpc_router 127.0.0.1:10020, /vless|/vmess|/trojan|/ss|/xhttp
 #         a sus backends Xray (10001/10002/10003/10004/10005), resto a ssh-ws
-#         127.0.0.1:10015; SSH-2.0 crudo a 127.0.0.1:22
+#         127.0.0.1:10015; SSH-2.0 crudo a sshd 127.0.0.1:2222 (v3.6, DARNIX)
 #    HAProxy frontend grpc_front 127.0.0.1:10020 (accept-proxy, proto h2)
 #      -> /vmess-grpc 10011, /vless-grpc 10012, /trojan-grpc 10007
 #    Puertos 2082/8080: frontends extra opcionales, solo a ssh-ws.
@@ -51,6 +51,8 @@
 #            completo + desempaquetado del primer frame WebSocket;
 #            v3.5: despues del 101 el relevo es CRUDO (sin frames
 #            0x82), estilo Golbert, para SSL/TLS Proxy + Payload.
+#            v3.6: SSH-2.0 crudo va directo a sshd:2222 (ruta DARNIX),
+#            y ssh-ws usa el binario /usr/bin/ssh-ws si ya esta en el VPS.
 #    Xray: un proceso por protocolo (como DARNIX), configs en
 #          /etc/xray/<proto>/config.json, puertos 10001 VMess,
 #          10002 VLESS, 10003 Trojan WS, 10007 Trojan gRPC.
@@ -61,8 +63,8 @@
 #    Nunca se bloquea el motor por un fallo de Xray.
 # ============================================================================
 set -u
-VERSION="FEERLICHT v3.5"
-PANEL_NOMBRE="LICHT PANEL — FEERLICHT VPS PREMIUM v3.5"
+VERSION="FEERLICHT v3.6"
+PANEL_NOMBRE="LICHT PANEL — FEERLICHT VPS PREMIUM v3.6"
 
 # --- Modo prueba ------------------------------------------------------------
 DRYRUN=0
@@ -141,7 +143,7 @@ main() {
   if [ -z "$DOMAIN" ] && [ "$TESTMODE" = "0" ]; then
     linea_neon "$NEON_MAGENTA"
     banner_licht
-    printf '%s  PRIMER USO - FEERLICHT v3.5%s\n' "$NEON_BOLD" "$NEON_RESET"
+    printf '%s  PRIMER USO - FEERLICHT v3.6%s\n' "$NEON_BOLD" "$NEON_RESET"
     linea_neon "$NEON_CYAN"
     echo "  IP detectada: ${VPS_IP:-no detectada}"
     echo "  Escribe tu dominio (ej. digital.tudominio.com) o pulsa"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  FEERLICHT v3.5 - install.sh
+#  FEERLICHT v3.6 - install.sh
 #  Instala el panel modular en el Droplet de DigitalOcean (Ubuntu 24.04,
 #  como root). Copia panel.sh + core/ a /etc/feerlicht-panel-v3/ y crea
 #  el comando `feerlicht` en /usr/local/bin.
@@ -31,7 +31,7 @@ if [ ! -f "$SRC_DIR/panel.sh" ] || [ ! -d "$SRC_DIR/core" ]; then
   exit 1
 fi
 
-echo "Instalando LICHT PANEL (FEERLICHT v3.5) en $DEST_DIR ..."
+echo "Instalando LICHT PANEL (FEERLICHT v3.6) en $DEST_DIR ..."
 mkdir -p "$DEST_DIR"
 # Conservar datos si ya existia una instalacion anterior.
 for _f in config users.db users_hwid.db users_token.db users_demo.db xray.db banner.html; do
@@ -48,6 +48,39 @@ cp -r "$SRC_DIR/core/." "$DEST_DIR/core/"
 rm -rf "$DEST_DIR/core/core" 2>/dev/null || true
 chmod 755 "$DEST_DIR/panel.sh" "$DEST_DIR/core"/*.sh
 chmod 644 "$DEST_DIR/core/ws_proxy.py"
+
+# v3.6: binario ssh-ws integrado en el panel (carpeta bin/).
+# Si la carpeta trae bin/ssh-ws (el binario de Lupita), se instala
+# en /usr/bin/ssh-ws y tambien en /usr/bin/ssh-ws-pro (mismo binario;
+# el -pro escucha en el 2082). Asi una VPS nueva ya trae el binario
+# sin depender de que el VPS de Lupita siga existiendo.
+# Si no hay bin/ssh-ws, se avisa y se sigue con el proxy Python.
+BIN_MD5_ESPERADO="69a9e0115ea117bd0d77aa4a3f84367c"
+if [ -f "$SRC_DIR/bin/ssh-ws" ]; then
+  _tam_bin=$(stat -c%s "$SRC_DIR/bin/ssh-ws" 2>/dev/null || echo 0)
+  if [ "$_tam_bin" -gt 1000000 ]; then
+    if command -v md5sum >/dev/null 2>&1; then
+      _md5_bin=$(md5sum "$SRC_DIR/bin/ssh-ws" | awk '{print $1}')
+      if [ "$_md5_bin" != "$BIN_MD5_ESPERADO" ]; then
+        echo "[AVISO] bin/ssh-ws tiene md5 $_md5_bin, distinto al esperado $BIN_MD5_ESPERADO."
+        echo "        Se instala igual por tamano, pero revisa que sea el binario de Lupita."
+      fi
+    fi
+    cp "$SRC_DIR/bin/ssh-ws" /usr/bin/ssh-ws
+    cp "$SRC_DIR/bin/ssh-ws" /usr/bin/ssh-ws-pro
+    chmod 755 /usr/bin/ssh-ws /usr/bin/ssh-ws-pro
+    mkdir -p "$DEST_DIR/bin"
+    cp "$SRC_DIR/bin/ssh-ws" "$DEST_DIR/bin/ssh-ws"
+    chmod 755 "$DEST_DIR/bin/ssh-ws"
+    echo "[OK] Binario ssh-ws instalado en /usr/bin/ssh-ws y /usr/bin/ssh-ws-pro."
+  else
+    echo "[AVISO] bin/ssh-ws pesa solo $_tam_bin bytes, no parece el binario (debe ser ~3.2 MB). Se ignora."
+  fi
+else
+  echo "[AVISO] No hay bin/ssh-ws en la carpeta del panel: se usara el proxy Python."
+  echo "        El modo SSL/TLS Proxy + Custom Payload puede fallar sin el binario."
+  echo "        Copia el binario de Lupita a bin/ssh-ws y reinstala (ver README, v3.6)."
+fi
 
 for _f in config users.db users_hwid.db users_token.db users_demo.db xray.db banner.html; do
   if [ -f "/tmp/feerlicht-v3-$_f.bak" ]; then
@@ -81,7 +114,7 @@ ln -sf "$DEST_DIR/panel.sh" /usr/local/bin/feerlicht
 chmod +x /usr/local/bin/feerlicht
 
 echo ""
-echo "[OK] LICHT PANEL v3.5 instalado."
+echo "[OK] LICHT PANEL v3.6 instalado."
 echo "  Panel : $DEST_DIR/panel.sh"
 echo "  Modulos: $DEST_DIR/core/ (common, ssh, sshws, motor, xray, ssl_domain, system, menu)"
 echo "  Proxy : $DEST_DIR/core/ws_proxy.py"

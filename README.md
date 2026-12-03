@@ -1,8 +1,8 @@
-# LICHT PANEL — FEERLICHT VPS PREMIUM v3.5 (MODULAR, simple, solo Termius)
+# LICHT PANEL — FEERLICHT VPS PREMIUM v3.6 (MODULAR, simple, solo Termius)
 
 **LICHT PANEL** es la firma de Fernando; FEERLICHT es el subtítulo.
 El encabezado de todos los menús dice `LICHT PANEL — FEERLICHT VPS
-PREMIUM v3.5`. El panel es portable: no trae ningún dominio, IP,
+PREMIUM v3.6`. El panel es portable: no trae ningún dominio, IP,
 usuario, contraseña, llave ni token real — todo se detecta o se pide
 en pantalla — así que el mismo zip sirve en cualquier VPS limpia
 con Ubuntu 24.04 y root (ver "Cómo instalarlo en otra VPS").
@@ -19,6 +19,34 @@ Golbert completo tiene 27,148 líneas; los módulos más grandes son
 `webpanel.sh` (2,897), `bot.sh` (2,202), `master.py` (2,096),
 `dtmod.sh` (1,912) y `user.sh` (1,470). Esta réplica **no** copia
 eso: Fernando pidió simple, solo Termius. v3.4 tiene las mismas funciones que v3.3, solo cambia la vista (neón en los submenús).
+
+## Cambios en v3.6 (ruta DARNIX: SSH crudo → sshd:2222 + binario ssh-ws, 2026-12-03)
+
+**El bug seguía:** v3.5 arregló el relevo en el Python (`ws_proxy.py` ya no reempaquetaba en frames 0x82), pero en Ocean el modo SSL/TLS Proxy → SSH (Custom Payload) siguió fallando igual después del 101: `Illegal packet size (Packet Length: 1231976033) (Packet Content: Inval)`, incluso después de reinstalar el motor [4] → [1]. El Python no era toda la diferencia.
+
+**Lo que tiene DARNIX en Lupita (y LICHT no tenía):** al desarmar Lupita se vio que su HAProxy no manda todo al ssh-ws. Su `ssl_frontend` tiene `acl acl_payload req.payload(0,7) -m bin 5353482d322e30` (hex de ASCII `SSH-2.0`) y `use_backend bot_ftvpn_backend if acl_payload`, y ese backend es `127.0.0.1:2222`, sshd directo, sin pasar por ssh-ws. Solo el payload HTTP/GET va al ssh-ws en 10015 (`use_backend ssh_backend if is_custom_payload !is_xray_path`). Además sshd en Lupita escucha en los puertos 22, 2222 y 2223, y el ssh-ws es un binario (`/usr/bin/ssh-ws` v1.3-Stable de Risqi Nur Fadhilah, 3.2 MB), no Python.
+
+**El fix (motor + ssh-ws, nada de menús ni vista):**
+1. **HAProxy (`core/motor.sh`, `generar_haproxy_cfg`):** nueva ACL `acl_ssh_raw req.payload(0,7) -m bin 5353482d322e30` y `use_backend ssh_direct if acl_ssh_raw` antes que las de Xray (el SSH crudo nunca empieza como una ruta Xray), y ACL `is_custom_payload req.payload(0,20) -m reg -i (HTTP|GET|POST|PUT|OPTIONS|CONNECT)` con `use_backend ssh_ws if is_custom_payload` después de las de Xray, para que un GET de VLESS/VMess/Trojan siga yendo a Xray y no al ssh-ws. El backend `ssh_direct` (antes apuntaba a 127.0.0.1:22 y ninguna regla lo usaba) ahora es `127.0.0.1:2222`. El `default_backend` sigue siendo `ssh_ws`.
+2. **sshd (`core/motor.sh`, `asegurar_puertos_sshd`, llamado desde `asegurar_password_auth`):** agrega `Port 22`, `Port 2222` y `Port 2223` a `/etc/ssh/sshd_config` solo si faltan (sin duplicar), y se valida con `sshd -t` antes de reiniciar SSH, igual que el cambio de `PasswordAuthentication`.
+3. **ssh-ws binario (`core/motor.sh` `instalar_ws_proxy` + `core/sshws.sh`):** si ya existe `/usr/bin/ssh-ws` ejecutable en el VPS, el servicio `ssh-ws` usa el binario (`/usr/bin/ssh-ws -b 0.0.0.0 -p 10015 -t 127.0.0.1:22 -l /var/log/ssh-ws.log --auth-log /var/log/auth.log --api-port 8081`). Si además existe `/usr/bin/ssh-ws-pro`, se levanta una segunda instancia en el puerto 10080 (`ssh-ws-pro.service`, api 8082, log `/var/log/ssh-ws-pro.log`). Si no existe el binario, sigue el Python propio en 10015,10080 como en v3.2–v3.5. En pantalla dice cuál quedó en uso: "SSH-WS binario DARNIX" o "SSH-WS Python".
+4. **Binario integrado en el panel (carpeta `bin/`):** el panel ya no depende de que el VPS de Lupita siga existiendo. La carpeta trae `bin/ssh-ws.README` (marcador) y, cuando se le ponga el binario real, `bin/ssh-ws`. `install.sh` lo instala: si `bin/ssh-ws` existe y pesa más de 1 MB, lo copia a `/usr/bin/ssh-ws` y a `/usr/bin/ssh-ws-pro` (mismo binario) con chmod 755, y avisa si su md5 no coincide con el esperado `69a9e0115ea117bd0d77aa4a3f84367c`; si no hay `bin/ssh-ws`, avisa que seguirá con el Python y que SSL+Payload puede fallar. El binario real **todavía no está en el zip** (no lo tenemos aquí, solo está en Lupita): hay que ponerlo siguiendo el paso siguiente.
+5. `core/ws_proxy.py` no cambia en v3.6.
+
+**Cómo meter el binario en el panel (una sola vez, para no depender de Lupita):** la única copia que existe es la de Lupita (`/usr/bin/ssh-ws`, v1.3-Stable de Risqi Nur Fadhilah, ~3.2 MB, md5 `69a9e0115ea117bd0d77aa4a3f84367c`); no se encontró una URL pública para descargarlo, así que hay que sacarlo de ahí:
+1. En Termius, en la pestaña de **Lupita**, copia el binario a Ocean (ya en curso):
+```
+scp /usr/bin/ssh-ws root@<IP-de-Ocean>:/usr/bin/ssh-ws
+```
+Te pedirá la contraseña de root de Ocean, se escribe ahí en Termius, no en el chat.
+2. Descarga ese mismo archivo de Ocean a tu teléfono/PC (Termius → SFTP, o `scp` a tu PC) y súbelo al repo de GitHub `feerlicht/licht-panel` con el nombre `bin/ssh-ws` (o mándaselo a Muse para que lo ponga en el zip).
+3. Desde entonces, cualquier VPS nueva que instale el panel con el comando de una línea ya trae el binario automáticamente, sin que Lupita tenga que seguir existiendo.
+
+**Para actualizar Ocean (y Ohio después, igual):** primero copiar el binario de Lupita a Ocean, una sola vez, en la pestaña de Termius de **Lupita** (ahí sí existe el archivo; en Ocean el `scp` da `No such file or directory` porque se corre en el servidor equivocado):
+```
+scp /usr/bin/ssh-ws root@<IP-de-Ocean>:/usr/bin/ssh-ws
+```
+Te pedirá la contraseña de root de Ocean, se escribe ahí en Termius, no en el chat. Luego subir v3.6 al repo (y, si ya tienes el binario descargado, súbelo también como `bin/ssh-ws` para que las próximas instalaciones ya lo traigan), reinstalar con el comando de una línea (conserva dominio, config y cuentas), y en el panel [4] → [1] reinstalar el motor. Después probar en Injector el modo SSL/TLS Proxy → SSH (Custom Payload) con SNI www.fahorro.com. **v3.6 no se probó en vivo en ningún VPS: el Injector dirá si la ruta DARNIX era lo que faltaba.**
 
 ## Cambios en v3.5 (fix SSL/TLS Proxy + Custom Payload, 2026-12-03)
 
@@ -172,8 +200,9 @@ feerlicht-panel-v3/
 ├── install.sh          Instalador local (SFTP): copia todo a /etc/feerlicht-panel-v3/ y crea `feerlicht`
 ├── install-remote.sh   Instalador remoto en una línea (estilo Golbert, sin llave):
 │                       baja el panel de TU repo de GitHub y corre install.sh
-├── licht-panel-v3.5.zip  Zip compartible: panel.sh, install.sh, README.md y core/
-│                       (sin secretos, sin bases de datos de prueba)
+├── licht-panel-v3.6.zip  Zip compartible: panel.sh, install.sh, README.md, bin/ y core/
+│                       (sin secretos, sin bases de datos de prueba; el binario
+│                       real bin/ssh-ws NO va en el zip todavía, ver bin/ssh-ws.README)
 ├── README.md           Esta guía
 └── core/
     ├── common.sh       Utilidades, config, cabecera, contadores, DB
@@ -225,7 +254,7 @@ copiado de Golbert.
 ## Menú principal (igual que Golbert v2.3 / FEERLICHT v2)
 
 ```
-  LICHT PANEL — FEERLICHT VPS PREMIUM v3.5
+  LICHT PANEL — FEERLICHT VPS PREMIUM v3.6
   OS, IP, Dominio, CPU/RAM, Usuarios creados / en línea
   Cuentas: SSH / VMESS / VLESS / TROJAN
   SSH [ON]  HAPROXY [ON]  XRAY [ON/OFF]  NGINX [ON]  SSH-WS [ON]  SSL/TLS [ON]
@@ -444,7 +473,7 @@ Pasos previos, una sola vez:
    repo** (en la raíz del repo): `panel.sh`, `install.sh`,
    `install-remote.sh`, `README.md` y la carpeta `core/`.
    Puedes subirlo desde la web de GitHub (Add file → Upload files)
-   o con git desde tu PC. El zip `licht-panel-v3.5.zip` trae todo
+   o con git desde tu PC. El zip `licht-panel-v3.6.zip` trae todo
    junto para subirlo.
 3. **Reemplaza `feerlicht` por tu usuario de GitHub** en dos
    lugares: en el comando de una línea de arriba, y en la línea
@@ -472,7 +501,7 @@ Golbert, para no tener que subir nada por SFTP.
 
 ## Cómo instalarlo en otra VPS (compartible, portable)
 
-El zip `licht-panel-v3.5.zip` (o la carpeta `feerlicht-panel-v3/`)
+El zip `licht-panel-v3.6.zip` (o la carpeta `feerlicht-panel-v3/`)
 no trae ningún dominio, IP, usuario, contraseña, llave ni token
 real: todo se detecta o se pide en pantalla. Sirve en **cualquier
 VPS limpia con Ubuntu 24.04 y acceso root** — AWS, DigitalOcean,
@@ -488,7 +517,7 @@ Pasos, uno a la vez, como root en Termius:
    llegan al servidor.
 2. **Subir el panel:** por SFTP, sube el zip (o toda la carpeta
    `feerlicht-panel-v3/`) a `/root/`. Si subiste el zip, descomprímelo
-   ahí: `cd /root && unzip licht-panel-v3.5.zip`.
+   ahí: `cd /root && unzip licht-panel-v3.6.zip`.
 3. **Instalar:**
    ```bash
    cd /root/feerlicht-panel-v3
@@ -557,7 +586,7 @@ IP pública compartida de Cloudflare (no es de nadie).
 
 ## Qué está fuera de alcance a propósito
 
-| Golbert | FEERLICHT v3.5 |
+| Golbert | FEERLICHT v3.6 |
 |---|---|
 | Menú principal y submenú SSH v2.2 | Igual, mismo orden y misma ficha |
 | Estructura modular (un archivo por módulo) | Igual, en `core/` |

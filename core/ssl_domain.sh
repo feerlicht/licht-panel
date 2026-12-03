@@ -1,4 +1,4 @@
-# FEERLICHT v3.5 - core/ssl_domain.sh
+# FEERLICHT v3.6 - core/ssl_domain.sh
 # Dominio y SSL. Orden Cloudflare: GRIS (Solo DNS) -> configurar
 # dominio en el panel -> NARANJA (Proxied). Si esta en Proxied,
 # SSL autofirmado de 10 anos; si esta en gris, Let's Encrypt.

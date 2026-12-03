@@ -1,4 +1,4 @@
-# LICHT PANEL v3.5 - core/ssh.sh
+# LICHT PANEL v3.6 - core/ssh.sh
 # Gestion de cuentas SSH: crear, renovar, borrar, bloquear, lista,
 # online/kick, backup y banner. Las contrasenas NUNCA se guardan.
 # v3.1: una base por tipo (users.db normal, users_hwid.db, users_token.db,

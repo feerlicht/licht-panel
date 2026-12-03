@@ -1,13 +1,21 @@
-# FEERLICHT v3.5 - core/motor.sh
+# FEERLICHT v3.6 - core/motor.sh
 # Motor unificado HAProxy + SSH-WS (+ Xray opcional).
 # v3.2: UN SOLO frontend multi_front (80 + 443) con ACLs por payload,
 # como en el analisis de Golbert (05-haproxy.txt), pero con codigo
 # propio. Los puertos 2082/8080 quedan como frontends extra
 # opcionales que solo van a ssh-ws.
+# v3.6 (del analisis de DARNIX en Lupita, 2026-12-03):
+#   - SSH-2.0 crudo -> backend ssh_direct 127.0.0.1:2222 (sshd directo,
+#     sin pasar por ssh-ws), como el bot_ftvpn_backend de DARNIX.
+#   - Payload HTTP/GET -> ssh_ws 127.0.0.1:10015 (binario ssh-ws si
+#     existe en /usr/bin/ssh-ws, si no el Python propio).
+#   - sshd escucha en 22, 2222 y 2223 (como en Lupita).
 #
 #   multi_front  *:80, *:443 ssl crt <CERT_DIR>/<dominio>.pem
+#     acl_ssh_raw (SSH-2.0) -> ssh_direct 127.0.0.1:2222
 #     is_grpc_path -> grpc_router 127.0.0.1:10020 (send-proxy-v2)
 #     is_vless / is_vmess / is_trojan / is_ss / is_xhttp -> Xray
+#     is_custom_payload (HTTP/GET/...) -> ssh_ws 127.0.0.1:10015
 #     resto -> ssh_ws 127.0.0.1:10015
 #   grpc_front 127.0.0.1:10020 accept-proxy proto h2
 #     /vmess-grpc -> 10011, /vless-grpc -> 10012, /trojan-grpc -> 10007
@@ -20,17 +28,24 @@
 instalar_ws_proxy() {
   echo "--- Escribiendo proxy WS interno (127.0.0.1:10015,10080) ---"
   if [ "$DRYRUN" = "1" ]; then
-    echo "[DRY-RUN] Se copiaria $WS_SOURCE a $WS_SCRIPT y se crearia ssh-ws.service."
+    echo "[DRY-RUN] ssh-ws: binario /usr/bin/ssh-ws si existe, si no Python $WS_SOURCE a $WS_SCRIPT; crear ssh-ws.service."
     echo "[DRY-RUN] systemctl enable --now ssh-ws"
     return 0
   fi
-  # Si quedo /usr/bin/ssh-ws del VPS viejo (binario de DARNIX), se
-  # puede usar en vez del Python: escucha en 10015 y pasa a SSH 22.
-  # El servicio ssh-ws de v3.2 usa el Python propio; el binario solo
-  # se anota aqui para no perderlo de vista.
+  # v3.6 (DARNIX): si ya esta el binario /usr/bin/ssh-ws en el VPS
+  # (copiado de Lupita con scp), se usa EL BINARIO, no el Python.
+  # El servicio lo crea core/sshws.sh. NO se sobrescribe ni se
+  # descarga el binario: el panel solo lo usa si ya esta ahi.
   if [ -x /usr/bin/ssh-ws ]; then
-    echo "Hay /usr/bin/ssh-ws (binario DARNIX): v3.2 usa el Python propio en 10015,10080."
+    echo "SSH-WS binario DARNIX en /usr/bin/ssh-ws: se usara el binario (v3.6)."
+    activar_ssh_ws
+    sleep 1
+    echo "SSH-WS: $(servicio_estado ssh-ws)"
+    if [ -x /usr/bin/ssh-ws-pro ]; then echo "SSH-WS-PRO: $(servicio_estado ssh-ws-pro)"; fi
+    ss -tlnp 2>/dev/null | grep -E '10015|10080' || echo "Revisa los puertos con: ss -tlnp | grep -E '10015|10080'"
+    return 0
   fi
+  echo "SSH-WS Python (no hay /usr/bin/ssh-ws en este VPS)."
   if [ -f "$WS_SOURCE" ]; then
     cp "$WS_SOURCE" "$WS_SCRIPT"
   elif [ -f "$PANEL_DIR/core/ws_proxy.py" ]; then
@@ -46,15 +61,30 @@ instalar_ws_proxy() {
   ss -tlnp 2>/dev/null | grep -E '10015|10080' || echo "Revisa los puertos con: ss -tlnp | grep -E '10015|10080'"
 }
 
+asegurar_puertos_sshd() {
+  # v3.6 (DARNIX en Lupita): sshd escucha en 22, 2222 y 2223.
+  # El 2222 es a donde HAProxy manda el SSH-2.0 crudo (backend
+  # ssh_direct). Se agregan solo las lineas que faltan, sin duplicar.
+  echo "--- Asegurando puertos SSH 22, 2222 y 2223 ---"
+  if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] agregar Port 22 / 2222 / 2223 a /etc/ssh/sshd_config si faltan"; return 0; fi
+  for _p in 22 2222 2223; do
+    if ! grep -Eq "^[[:space:]]*Port[[:space:]]+$_p([[:space:]]|$)" /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null; then
+      echo "Port $_p" >> /etc/ssh/sshd_config
+      echo " [OK] Port $_p agregado a /etc/ssh/sshd_config."
+    fi
+  done
+}
+
 asegurar_password_auth() {
   # HTTP Custom usa contrasena: si PasswordAuthentication es no,
   # el 101 llega pero el login falla (paso en Ohio con una cuenta nueva).
   echo "--- Asegurando PasswordAuthentication yes ---"
-  if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] sed PasswordAuthentication yes + restart ssh"; return 0; fi
+  if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] sed PasswordAuthentication yes + restart ssh"; asegurar_puertos_sshd; return 0; fi
   sed -i 's/^PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null || true
   if ! grep -rq '^PasswordAuthentication yes' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/ 2>/dev/null; then
     echo "PasswordAuthentication yes" >> /etc/ssh/sshd_config
   fi
+  asegurar_puertos_sshd
   if sshd -t 2>/dev/null; then systemctl restart ssh 2>/dev/null || systemctl restart sshd 2>/dev/null || true; echo "SSH reiniciado con PasswordAuthentication yes."; else echo "AVISO: sshd -t fallo, no se reinicio SSH."; fi
 }
 
@@ -167,6 +197,8 @@ generar_haproxy_cfg() {
     echo "    tcp-request inspect-delay 300ms"
     echo "    tcp-request content accept if { req.len gt 0 }"
     echo ""
+    echo "    acl acl_ssh_raw req.payload(0,7) -m bin 5353482d322e30"
+    echo "    acl is_custom_payload req.payload(0,20) -m reg -i (HTTP|GET|POST|PUT|OPTIONS|CONNECT)"
     echo "    acl is_grpc_path req.payload(0,512) -m sub /vless-grpc /vmess-grpc /trojan-grpc /ss-grpc"
     echo "    acl is_vless req.payload(0,512) -m sub \"/vless \" \"/vless?\""
     echo "    acl is_vmess req.payload(0,512) -m sub \"/vmess \" \"/vmess?\""
@@ -174,12 +206,14 @@ generar_haproxy_cfg() {
     echo "    acl is_ss req.payload(0,512) -m sub \"/ss \" \"/ss?\""
     echo "    acl is_xhttp req.payload(0,512) -m sub \"/xhttp \" \"/xhttp?\" \"/xhttp/\""
     echo ""
+    echo "    use_backend ssh_direct if acl_ssh_raw"
     echo "    use_backend grpc_router if is_grpc_path"
     echo "    use_backend vless_ws if is_vless"
     echo "    use_backend vmess_ws if is_vmess"
     echo "    use_backend trojan_ws if is_trojan"
     echo "    use_backend ss_ws if is_ss"
     echo "    use_backend vless_xhttp if is_xhttp"
+    echo "    use_backend ssh_ws if is_custom_payload"
     echo "    default_backend ssh_ws"
     echo ""
     echo "backend grpc_router"
@@ -198,7 +232,10 @@ generar_haproxy_cfg() {
     echo "    default_backend vmess_grpc"
     echo ""
     # Backends TCP (los usa el frontend multi_front, modo tcp).
-    for _b in "ssh_ws 127.0.0.1:10015" "ssh_direct 127.0.0.1:22" \
+    # ssh_direct (v3.6, DARNIX): SSH-2.0 crudo directo a sshd:2222,
+    # sin pasar por ssh-ws. Antes apuntaba a 127.0.0.1:22 y no lo
+    # usaba ninguna regla; ahora si, con acl_ssh_raw.
+    for _b in "ssh_ws 127.0.0.1:10015" "ssh_direct 127.0.0.1:2222" \
              "vless_ws 127.0.0.1:10002" "vmess_ws 127.0.0.1:10001" \
              "trojan_ws 127.0.0.1:10003" "ss_ws 127.0.0.1:10004" \
              "vless_xhttp 127.0.0.1:10005"; do
@@ -253,7 +290,7 @@ generar_haproxy_cfg() {
 
 instalar_haproxy() {
   # instalar_haproxy: instala el paquete y genera la config v3.2.
-  echo "--- Escribiendo /etc/haproxy/haproxy.cfg (v3.2, un solo frontend) ---"
+  echo "--- Escribiendo /etc/haproxy/haproxy.cfg (v3.6, un solo frontend) ---"
   if [ "$DRYRUN" = "1" ]; then generar_haproxy_cfg "$DOMAIN" 1; return $?; fi
   apt-get update -qq && apt-get install -y haproxy 2>/dev/null || true
   generar_haproxy_cfg "$DOMAIN" 1
@@ -292,7 +329,7 @@ motor_reparar() {
   echo "Optimizando / Reparando Motor (Turbo DNS, conserva cuentas)..."
   if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] sysctl BBR + restart haproxy + restart ssh-ws"; pausa; return; fi
   sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr 2>/dev/null || true
-  systemctl restart haproxy ssh-ws 2>/dev/null || true
+  systemctl restart haproxy ssh-ws ssh-ws-pro 2>/dev/null || true
   xray_regenerar_todos 2>/dev/null || true
   echo "Motor reparado. Estado: HAPROXY $(servicio_estado haproxy)  SSH-WS $(servicio_estado ssh-ws)"
   pausa
@@ -332,21 +369,30 @@ menu_motor() {
 activar_ssh_ws() {
   # activar_ssh_ws: si esta core/sshws.sh, lo usa para crear el
   # servicio ssh-ws; luego daemon-reload + enable --now + restart.
+  # v3.6: si tambien existe /usr/bin/ssh-ws-pro, crea la segunda
+  # instancia en 10080 (ssh-ws-pro.service).
   if [ -f "${CORE_DIR:-$PANEL_DIR/core}/sshws.sh" ]; then
     bash "${CORE_DIR:-$PANEL_DIR/core}/sshws.sh" install >/dev/null 2>&1 || true
+    if [ -x /usr/bin/ssh-ws-pro ]; then
+      bash "${CORE_DIR:-$PANEL_DIR/core}/sshws.sh" install-pro >/dev/null 2>&1 || true
+    fi
   fi
-  if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] systemctl daemon-reload; enable --now ssh-ws; restart ssh-ws"; return 0; fi
+  if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] systemctl daemon-reload; enable --now ssh-ws [ssh-ws-pro]; restart ssh-ws [ssh-ws-pro]"; return 0; fi
   systemctl daemon-reload 2>/dev/null || true
   systemctl enable --now ssh-ws >/dev/null 2>&1 || true
   systemctl restart ssh-ws >/dev/null 2>&1 || true
+  if [ -x /usr/bin/ssh-ws-pro ]; then
+    systemctl enable --now ssh-ws-pro >/dev/null 2>&1 || true
+    systemctl restart ssh-ws-pro >/dev/null 2>&1 || true
+  fi
   echo "SSH-WS: $(servicio_estado ssh-ws)"
 }
 install_engine() { motor_instalar; }
 repair_engine() { motor_reparar; }
 uninstall_engine() {
   if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] stop/disable haproxy, ssh-ws, feerlicht-xray-*"; return 0; fi
-  systemctl stop haproxy ssh-ws feerlicht-xray-vmess feerlicht-xray-vless feerlicht-xray-trojan 2>/dev/null || true
-  systemctl disable haproxy ssh-ws feerlicht-xray-vmess feerlicht-xray-vless feerlicht-xray-trojan 2>/dev/null || true
+  systemctl stop haproxy ssh-ws ssh-ws-pro feerlicht-xray-vmess feerlicht-xray-vless feerlicht-xray-trojan 2>/dev/null || true
+  systemctl disable haproxy ssh-ws ssh-ws-pro feerlicht-xray-vmess feerlicht-xray-vless feerlicht-xray-trojan 2>/dev/null || true
   echo "Motor detenido y desactivado (las cuentas se conservan)."
 }
 instalar_stunnel() {

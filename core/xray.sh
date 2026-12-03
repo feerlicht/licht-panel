@@ -1,4 +1,4 @@
-# FEERLICHT v3.2 - core/xray.sh
+# FEERLICHT v3.4 - core/xray.sh
 # Xray opcional, un proceso por protocolo (como DARNIX).
 # VMess 10001 /vmess-ws, VLESS 10002 /vless-ws, Trojan 10003 /trojan-ws.
 # Siempre se prueba con: xray run -test -format json -c
@@ -253,9 +253,7 @@ xray_eliminar() {
 }
 
 xray_lista() {
-  echo "=============================================================="
-  echo "  LISTA DE CUENTAS XRAY / V2RAY"
-  echo "=============================================================="
+  titulo_submenu "LISTA DE CUENTAS XRAY / V2RAY"
   if [ ! -s "$XRAY_FILE" ]; then echo "No hay cuentas Xray registradas."; pausa; return; fi
   printf "%-8s %-16s %-12s %-9s %-10s\n" "PROTO" "NOMBRE" "EXPIRA" "DIAS" "ESTADO"
   while IFS='|' read -r p n _u e s _c; do
@@ -326,7 +324,7 @@ mostrar_ficha_trojan() { xray_ficha trojan "$1"; }
 mostrar_ficha_xhttp() { xray_ficha vless "$1"; echo "  (XHTTP es VLESS por /xhttp, ver link XHTTP arriba.)"; }
 xray_listar_proto() {
   local proto="$1"
-  echo "--- $proto ---"
+  printf '%s--- %s ---%s\n' "$NEON_YELLOW" "$proto" "$NEON_RESET"
   if [ ! -s "$XRAY_FILE" ]; then echo "(sin cuentas)"; return; fi
   while IFS='|' read -r pr n _u e s _c; do
     [ "$pr" = "$proto" ] || continue
@@ -367,24 +365,23 @@ menu_xray() {
   local op
   while true; do
     clear
-    echo "=============================================================="
-    echo "  ADMINISTRACION XRAY / V2RAY"
-    echo "=============================================================="
-    echo "  Motor Xray: $(servicio_estado feerlicht-xray-vmess)  Binario: $(xray_bin)"
-    echo "  VMESS: $(contar_xray vmess)  VLESS: $(contar_xray vless)  TROJAN: $(contar_xray trojan)"
-    echo "=============================================================="
-    echo "  [1] Crear cuenta VMess"
-    echo "  [2] Crear cuenta VLESS"
-    echo "  [3] Crear cuenta Trojan"
-    echo "  [4] Eliminar cuenta Xray"
-    echo "  [5] Lista de cuentas Xray"
-    echo "  [6] Instalar / Actualizar Xray Core"
-    echo "  [7] Regenerar configs Xray (todos los protocolos)"
-    echo "  [8] Ver ficha / links de una cuenta"
-    echo "  [9] Renovar cuenta Xray"
-    echo "  [0] Volver"
-    echo "=============================================================="
-    read -r -p "Selecciona una opcion: " op
+    titulo_submenu "ADMINISTRACION XRAY / V2RAY"
+    printf '%s  Motor Xray: %s  Binario: %s%s\n' "$NEON_CYAN" "$(servicio_estado feerlicht-xray-vmess)" "$(xray_bin)" "$NEON_RESET"
+    printf '%s  VMESS: %s  VLESS: %s  TROJAN: %s%s\n' "$NEON_CYAN" "$(contar_xray vmess)" "$(contar_xray vless)" "$(contar_xray trojan)" "$NEON_RESET"
+    linea_neon "$NEON_CYAN"
+    opcion_neon 1 "Crear cuenta VMess"
+    opcion_neon 2 "Crear cuenta VLESS"
+    opcion_neon 3 "Crear cuenta Trojan"
+    opcion_neon 4 "Eliminar cuenta Xray"
+    opcion_neon 5 "Lista de cuentas Xray"
+    opcion_neon 6 "Instalar / Actualizar Xray Core"
+    opcion_neon 7 "Regenerar configs Xray (todos los protocolos)"
+    opcion_neon 8 "Ver ficha / links de una cuenta"
+    opcion_neon 9 "Renovar cuenta Xray"
+    opcion_neon 0 "Volver"
+    pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
     case "$op" in
       1) xray_crear vmess ;;
       2) xray_crear vless ;;

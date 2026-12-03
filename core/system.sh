@@ -1,21 +1,20 @@
-# FEERLICHT v3.2 - core/system.sh
+# FEERLICHT v3.4 - core/system.sh
 # Sistema y seguridad, ajustes del panel y desinstalacion.
 
 menu_sistema() {
   local op
   while true; do
     clear
-    echo "=============================================================="
-    echo "  SISTEMA Y SEGURIDAD"
-    echo "=============================================================="
-    echo "  [1] Ver especificaciones del servidor"
-    echo "  [2] Ver puertos que estan escuchando"
-    echo "  [3] Firewall: abrir 22, 80, 443, 2082, 8080 (ufw)"
-    echo "  [4] Medir velocidad (speedtest-cli)"
-    echo "  [5] Acelerar Internet / TCP BBR"
-    echo "  [0] Volver"
-    echo "=============================================================="
-    read -r -p "Selecciona una opcion: " op
+    titulo_submenu "SISTEMA Y SEGURIDAD"
+    opcion_neon 1 "Ver especificaciones del servidor"
+    opcion_neon 2 "Ver puertos que estan escuchando"
+    opcion_neon 3 "Firewall: abrir 22, 80, 443, 2082, 8080 (ufw)"
+    opcion_neon 4 "Medir velocidad (speedtest-cli)"
+    opcion_neon 5 "Acelerar Internet / TCP BBR"
+    opcion_neon 0 "Volver"
+    pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
     case "$op" in
       1)
         echo "--- CPU ---"; lscpu 2>/dev/null | grep -E 'Model name|CPU\(s\):' | head -n 3
@@ -68,18 +67,17 @@ menu_ajustes() {
   local op
   while true; do
     clear
-    echo "=============================================================="
-    echo "  AJUSTES DEL PANEL"
-    echo "=============================================================="
-    echo "  Version: $VERSION  |  Idioma: es (fijo)"
-    echo "  Datos: $DATA_DIR"
-    echo "=============================================================="
-    echo "  [1] Actualizar panel (ver version)"
-    echo "  [2] Cambiar contrasena de root"
-    echo "  [3] Ver version y archivos del panel"
-    echo "  [0] Volver"
-    echo "=============================================================="
-    read -r -p "Selecciona una opcion: " op
+    titulo_submenu "AJUSTES DEL PANEL"
+    printf '%s  Version: %s  |  Idioma: es (fijo)%s\n' "$NEON_CYAN" "$VERSION" "$NEON_RESET"
+    printf '%s  Datos: %s%s\n' "$NEON_CYAN" "$DATA_DIR" "$NEON_RESET"
+    linea_neon "$NEON_CYAN"
+    opcion_neon 1 "Actualizar panel (ver version)"
+    opcion_neon 2 "Cambiar contrasena de root"
+    opcion_neon 3 "Ver version y archivos del panel"
+    opcion_neon 0 "Volver"
+    pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
     case "$op" in
       1)
         echo "Version instalada: $VERSION"
@@ -111,9 +109,7 @@ menu_ajustes() {
 
 desinstalar() {
   local conf
-  echo "=============================================================="
-  echo "  DESINSTALAR SCRIPT"
-  echo "=============================================================="
+  titulo_submenu "DESINSTALAR SCRIPT"
   echo "Esto para los servicios del panel (HAProxy, ssh-ws, Xray) y"
   echo "borra $DATA_DIR y el script. Las cuentas SSH del sistema"
   echo "NO se borran solas (hay que borrarlas a mano si las quieres fuera)."

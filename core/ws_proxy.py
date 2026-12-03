@@ -21,9 +21,13 @@ banner de sshd llega al cliente tal cual, "SSH-2.0-...", y el
 cliente lo entiende. Si el cliente no manda nada en 5 s (espera
 el banner del servidor), el relevo crudo empieza vacio y el
 banner de sshd pasa igual.
-Puertos, 101 con "Server: cloudflare", timeouts y helpers sin
-cambio: 127.0.0.1:10015,10080 -> SSH 127.0.0.1:22, buffer 65536,
-idle 600 s. Heredado de FEERLICHT v1.4 (Ohio)."""
+v3.6 (2026-12-03, ruta DARNIX): este archivo NO cambia. El cambio
+esta en core/motor.sh y core/sshws.sh: HAProxy manda el SSH-2.0
+crudo directo a sshd:2222, sshd escucha en 22/2222/2223, y ssh-ws
+usa el binario /usr/bin/ssh-ws si ya esta en el VPS; si no esta,
+sigue este Python. Puertos, 101 con "Server: cloudflare", timeouts
+y helpers sin cambio: 127.0.0.1:10015,10080 -> SSH 127.0.0.1:22,
+buffer 65536, idle 600 s. Heredado de FEERLICHT v1.4 (Ohio)."""
 import base64, hashlib, os, socket, struct, sys, threading
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 # v3.2 (del analisis 04-sshws-proxy.txt): el proxy escucha en

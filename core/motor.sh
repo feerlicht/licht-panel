@@ -1,4 +1,4 @@
-# FEERLICHT v3.2 - core/motor.sh
+# FEERLICHT v3.4 - core/motor.sh
 # Motor unificado HAProxy + SSH-WS (+ Xray opcional).
 # v3.2: UN SOLO frontend multi_front (80 + 443) con ACLs por payload,
 # como en el analisis de Golbert (05-haproxy.txt), pero con codigo
@@ -268,11 +268,9 @@ liberar_puertos_80_443() {
 }
 
 motor_instalar() {
-  echo "=============================================================="
-  echo "  MOTOR UNIFICADO: HAPROXY + XRAY + SSH-WS (v2.2)"
-  echo "=============================================================="
-  echo "  HAProxy [$(servicio_estado haproxy)]  V2Ray/Xray [$(servicio_estado feerlicht-xray-vmess)]  SSH-WS [$(servicio_estado ssh-ws)]"
-  echo "--------------------------------------------------------------"
+  titulo_submenu "MOTOR UNIFICADO: HAPROXY + XRAY + SSH-WS (v2.2)"
+  printf '%s  HAProxy [%s]  V2Ray/Xray [%s]  SSH-WS [%s]%s\n' "$NEON_CYAN" "$(servicio_estado haproxy)" "$(servicio_estado feerlicht-xray-vmess)" "$(servicio_estado ssh-ws)" "$NEON_RESET"
+  linea_fina_neon
   liberar_puertos_80_443
   echo "[2/5] Configurando certificado SSL..."
   certificado_haproxy "$DOMAIN"
@@ -304,17 +302,16 @@ menu_motor() {
   local op
   while true; do
     clear
-    echo "=============================================================="
-    echo "  MOTOR UNIFICADO: HAPROXY + XRAY + SSH-WS (v2.2)"
-    echo "=============================================================="
-    echo "  HAProxy [$(servicio_estado haproxy)]  V2Ray/Xray [$(servicio_estado feerlicht-xray-vmess)]  SSH-WS [$(servicio_estado ssh-ws)]"
-    echo "=============================================================="
-    echo "  [1] Instalar / Actualizar Motor"
-    echo "  [2] Optimizar / Reparar Motor (Turbo DNS, Conserva Cuentas)"
-    echo "  [3] Renovar Certificado SSL / Cambiar Subdominio HAProxy"
-    echo "  [0] Volver"
-    echo "=============================================================="
-    read -r -p "Selecciona una opcion: " op
+    titulo_submenu "MOTOR UNIFICADO: HAPROXY + XRAY + SSH-WS (v2.2)"
+    printf '%s  HAProxy [%s]  V2Ray/Xray [%s]  SSH-WS [%s]%s\n' "$NEON_CYAN" "$(servicio_estado haproxy)" "$(servicio_estado feerlicht-xray-vmess)" "$(servicio_estado ssh-ws)" "$NEON_RESET"
+    linea_neon "$NEON_CYAN"
+    opcion_neon 1 "Instalar / Actualizar Motor"
+    opcion_neon 2 "Optimizar / Reparar Motor (Turbo DNS, Conserva Cuentas)"
+    opcion_neon 3 "Renovar Certificado SSL / Cambiar Subdominio HAProxy"
+    opcion_neon 0 "Volver"
+    pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
     case "$op" in
       1) motor_instalar ;;
       2) motor_reparar ;;

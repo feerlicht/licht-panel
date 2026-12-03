@@ -1,4 +1,4 @@
-# LICHT PANEL v3.3 - core/common.sh
+# LICHT PANEL v3.4 - core/common.sh
 # Utilidades, config, cabecera y contadores. Sin licencias ni tokens.
 
 
@@ -39,6 +39,57 @@ estado_neon() {
   esac
 }
 
+titulo_submenu() {
+  # titulo_submenu "TITULO": caja amarilla/naranja estilo DARNIX
+  # (solo ASCII, seguro en Termius). Solo vista: sin color el texto
+  # es la misma caja con el mismo titulo centrado a la izquierda.
+  printf '%s+------------------------------------------------------------+%s\n' "$NEON_YELLOW$NEON_BOLD" "$NEON_RESET"
+  printf '%s|  %-56s  |%s\n' "$NEON_YELLOW$NEON_BOLD" "$1" "$NEON_RESET"
+  printf '%s+------------------------------------------------------------+%s\n' "$NEON_YELLOW$NEON_BOLD" "$NEON_RESET"
+}
+
+linea_fina_neon() {
+  # linea_fina_neon: separador de 62 '-' en gris (mismo texto sin color).
+  printf '%s%s%s\n' "$NEON_DIM" "--------------------------------------------------------------" "$NEON_RESET"
+}
+
+opcion_neon() {
+  # opcion_neon <numero> <etiqueta...>: "  [n] > etiqueta" en color
+  # neon alterno; [0] y [88] en rojo/negrita. El numero y la etiqueta
+  # son los mismos de siempre, solo se agrega el ">" estilo DARNIX.
+  local n="$1"; shift
+  local c="$NEON_CYAN"
+  case "$n" in
+    0|88) c="$NEON_RED$NEON_BOLD" ;;
+    2|4|6|8|10) c="$NEON_MAGENTA" ;;
+    3|7|11) c="$NEON_YELLOW" ;;
+    5|9) c="$NEON_GREEN" ;;
+    *) c="$NEON_CYAN" ;;
+  esac
+  printf '%s  [%s] > %s%s\n' "$c" "$n" "$*" "$NEON_RESET"
+}
+
+pie_submenu() {
+  # pie_submenu: barra roja estilo DARNIX bajo las opciones.
+  # "ENTER REGRESA AL MENU ANTERIOR" adaptado a nuestro [0]/ENTER.
+  linea_neon "$NEON_RED"
+  printf '%s  PULSA ENTER PARA VOLVER AL MENU ANTERIOR%s\n' "$NEON_RED$NEON_BOLD" "$NEON_RESET"
+  linea_neon "$NEON_RED"
+}
+
+barra_uso() {
+  # barra_uso <usado> <total> <texto>: "[|||||.....] texto (38%)"
+  # Solo vista, para RAM/DISCO/CPU en la cabecera principal.
+  local usado="${1:-0}" total="${2:-1}" texto="${3:-}" pct llenos i barra
+  [ "$total" -gt 0 ] 2>/dev/null || total=1
+  pct=$(( usado * 100 / total ))
+  [ "$pct" -gt 100 ] && pct=100
+  llenos=$(( pct * 20 / 100 ))
+  barra=""
+  i=0; while [ "$i" -lt 20 ]; do if [ "$i" -lt "$llenos" ]; then barra="${barra}|"; else barra="${barra}."; fi; i=$((i + 1)); done
+  printf '[%s] %s (%s%%)' "$barra" "$texto" "$pct"
+}
+
 banner_licht() {
   # Banner ASCII propio, solo con caracteres ASCII (seguro en Termius).
   printf '%s%s%s\n' "$NEON_CYAN" "  _     ___ ____ _   _ _____" "$NEON_RESET"
@@ -46,7 +97,6 @@ banner_licht() {
   printf '%s%s%s\n' "$NEON_MAGENTA" " | |    | | |   | |_| | | |" "$NEON_RESET"
   printf '%s%s%s\n' "$NEON_MAGENTA" " | |___ | | |___|  _  | | |" "$NEON_RESET"
   printf '%s%s%s\n' "$NEON_YELLOW" " |_____|___\____|_| |_| |_|" "$NEON_RESET"
-  printf '%s%s%s\n' "$NEON_BOLD" "  FEERLICHT VPS PREMIUM" "$NEON_RESET"
 }
 
 pausa() {
@@ -249,7 +299,7 @@ usuarios_en_linea() {
   who 2>/dev/null | awk '{print $1}' | sort -u | wc -l | tr -d ' '
 }
 
-# --- Cabecera principal (estilo Golbert, neon v3.3) ---------------------------
+# --- Cabecera principal (estilo Golbert, neon v3.4) ---------------------------
 
 cabecera() {
   clear
@@ -269,6 +319,19 @@ cabecera() {
   printf '%s  CPU/RAM : %s%s%s\n' "$NEON_CYAN" "$NEON_WHITE" "carga $(uptime 2>/dev/null | awk -F'load average:' '{print $2}' | cut -d, -f1) / RAM $cpu_ram" "$NEON_RESET"
   printf '%s  Usuarios: %s%s Creados / %s En Linea%s\n' "$NEON_CYAN" "$NEON_WHITE" "$(contar_ssh total)" "$(usuarios_en_linea)" "$NEON_RESET"
   printf '%s  Cuentas : %sSSH: %s  VMESS: %s  VLESS: %s  TROJAN: %s%s\n' "$NEON_CYAN" "$NEON_WHITE" "$(contar_ssh total)" "$(contar_xray vmess)" "$(contar_xray vless)" "$(contar_xray trojan)" "$NEON_RESET"
+  _ram_u="$(free -m 2>/dev/null | awk 'NR==2 {print $3}')"; _ram_t="$(free -m 2>/dev/null | awk 'NR==2 {print $2}')"
+  _dis_u="$(df -m / 2>/dev/null | awk 'NR==2 {print $3}')"; _dis_t="$(df -m / 2>/dev/null | awk 'NR==2 {print $2}')"
+  _cpu_carga="$(uptime 2>/dev/null | awk -F'load average:' '{print $2}' | cut -d, -f1 | tr -d ' ')"
+  _cpu_n="$(nproc 2>/dev/null || echo 1)"
+  if [ -n "$_ram_u" ] && [ -n "$_ram_t" ]; then
+    printf '%s  RAM     : %s%s\n' "$NEON_CYAN" "$(barra_uso "$_ram_u" "$_ram_t" "${_ram_u}M/${_ram_t}M")" "$NEON_RESET"
+  fi
+  if [ -n "$_dis_u" ] && [ -n "$_dis_t" ]; then
+    printf '%s  DISCO   : %s%s\n' "$NEON_CYAN" "$(barra_uso "$_dis_u" "$_dis_t" "$(( _dis_u / 1024 ))G/$(( _dis_t / 1024 ))G")" "$NEON_RESET"
+  fi
+  if [ -n "$_cpu_carga" ]; then
+    printf '%s  CPU     : carga %s (%s CPU)%s\n' "$NEON_CYAN" "$_cpu_carga" "$_cpu_n" "$NEON_RESET"
+  fi
   linea_neon "$NEON_MAGENTA"
   printf '  SSH %s  HAPROXY %s  XRAY %s  NGINX %s\n' "$(estado_neon "$(servicio_estado ssh)")" "$(estado_neon "$(servicio_estado haproxy)")" "$(estado_neon "$(servicio_estado feerlicht-xray-vmess)")" "$(estado_neon "$(servicio_estado nginx)")"
   printf '  SSH-WS %s  SSL/TLS %s\n' "$(estado_neon "$(servicio_estado "ssh-ws")")" "$(estado_neon "$(servicio_estado haproxy)")"

@@ -1,4 +1,4 @@
-# LICHT PANEL v3.3 - core/menu.sh
+# LICHT PANEL v3.4 - core/menu.sh
 # Menu principal (LICHT PANEL, estilo Golbert v2.3 / FEERLICHT v2, simple Termius).
 
 
@@ -15,6 +15,9 @@ menu_principal() {
     printf '%s  [7] %s%s%s\n' "$NEON_MAGENTA" "$NEON_BOLD" "AJUSTES DEL PANEL (Actualizar, Root, Idioma)" "$NEON_RESET"
     printf '%s  [88] %s%s%s\n' "$NEON_RED" "$NEON_BOLD" "DESINSTALAR SCRIPT" "$NEON_RESET"
     printf '%s  [0] %s%s%s\n' "$NEON_YELLOW" "$NEON_BOLD" "SALIR" "$NEON_RESET"
+    linea_neon "$NEON_RED"
+    printf '%s  VERSION SCRIPT: LICHT PANEL v3.4%s\n' "$NEON_RED$NEON_BOLD" "$NEON_RESET"
+    linea_neon "$NEON_RED"
     linea_neon "$NEON_MAGENTA"
     printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
     read -r op

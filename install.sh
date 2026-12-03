@@ -112,6 +112,8 @@ fi
 
 ln -sf "$DEST_DIR/panel.sh" /usr/local/bin/feerlicht
 chmod +x /usr/local/bin/feerlicht
+ln -sf "$DEST_DIR/panel.sh" /usr/local/bin/menu
+chmod +x /usr/local/bin/menu
 
 echo ""
 echo "[OK] LICHT PANEL v3.6 instalado."
@@ -122,7 +124,8 @@ echo "  Datos : $DEST_DIR/config, users.db, users_hwid.db, users_token.db,"
  echo "          users_demo.db, xray.db (permisos 600)"
 echo ""
 echo "Para abrirlo corre:"
-echo "  feerlicht"
+echo "  menu"
+echo "  (tambien funciona: feerlicht)"
 echo ""
 echo "Primeros pasos dentro del panel:"
 echo "  [4] -> [1]  Instalar / Actualizar Motor (HAProxy + SSH-WS)"

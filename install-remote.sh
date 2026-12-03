@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  LICHT PANEL v3.3 - install-remote.sh
+#  LICHT PANEL v3.4 - install-remote.sh
 #  Instalador remoto en UNA LINEA, estilo Golbert, SIN llave ni licencia.
 #
 #  Uso (como root, en Termius, en una VPS limpia con Ubuntu 24.04):
@@ -48,7 +48,7 @@ if [ "$(id -u)" != "0" ]; then
 fi
 
 echo "=============================================================="
-echo "  LICHT PANEL v3.3 - Instalador remoto (sin licencia)"
+echo "  LICHT PANEL v3.4 - Instalador remoto (sin licencia)"
 echo "  Repo: https://github.com/$GITHUB_USER/$REPO_NAME"
 echo "=============================================================="
 
@@ -89,7 +89,7 @@ cd "$DEST_DIR" || exit 1
 bash install.sh || { echo "ERROR: install.sh fallo."; exit 1; }
 
 echo ""
-echo "[OK] LICHT PANEL v3.3 instalado desde GitHub."
+echo "[OK] LICHT PANEL v3.4 instalado desde GitHub."
 echo ""
 echo "Siguientes pasos:"
 echo "  1) Abre el panel:  feerlicht"

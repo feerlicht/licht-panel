@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  FEERLICHT v3.3 - install.sh
+#  FEERLICHT v3.4 - install.sh
 #  Instala el panel modular en el Droplet de DigitalOcean (Ubuntu 24.04,
 #  como root). Copia panel.sh + core/ a /etc/feerlicht-panel-v3/ y crea
 #  el comando `feerlicht` en /usr/local/bin.
@@ -31,7 +31,7 @@ if [ ! -f "$SRC_DIR/panel.sh" ] || [ ! -d "$SRC_DIR/core" ]; then
   exit 1
 fi
 
-echo "Instalando LICHT PANEL (FEERLICHT v3.3) en $DEST_DIR ..."
+echo "Instalando LICHT PANEL (FEERLICHT v3.4) en $DEST_DIR ..."
 mkdir -p "$DEST_DIR"
 # Conservar datos si ya existia una instalacion anterior.
 for _f in config users.db users_hwid.db users_token.db users_demo.db xray.db banner.html; do
@@ -81,7 +81,7 @@ ln -sf "$DEST_DIR/panel.sh" /usr/local/bin/feerlicht
 chmod +x /usr/local/bin/feerlicht
 
 echo ""
-echo "[OK] LICHT PANEL v3.3 instalado."
+echo "[OK] LICHT PANEL v3.4 instalado."
 echo "  Panel : $DEST_DIR/panel.sh"
 echo "  Modulos: $DEST_DIR/core/ (common, ssh, sshws, motor, xray, ssl_domain, system, menu)"
 echo "  Proxy : $DEST_DIR/core/ws_proxy.py"

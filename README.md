@@ -1,8 +1,8 @@
-# LICHT PANEL — FEERLICHT VPS PREMIUM v3.3 (MODULAR, simple, solo Termius)
+# LICHT PANEL — FEERLICHT VPS PREMIUM v3.4 (MODULAR, simple, solo Termius)
 
 **LICHT PANEL** es la firma de Fernando; FEERLICHT es el subtítulo.
 El encabezado de todos los menús dice `LICHT PANEL — FEERLICHT VPS
-PREMIUM v3.3`. El panel es portable: no trae ningún dominio, IP,
+PREMIUM v3.4`. El panel es portable: no trae ningún dominio, IP,
 usuario, contraseña, llave ni token real — todo se detecta o se pide
 en pantalla — así que el mismo zip sirve en cualquier VPS limpia
 con Ubuntu 24.04 y root (ver "Cómo instalarlo en otra VPS").
@@ -18,7 +18,20 @@ Ohio, ahora partido en módulos para que sea fácil de arreglar.
 Golbert completo tiene 27,148 líneas; los módulos más grandes son
 `webpanel.sh` (2,897), `bot.sh` (2,202), `master.py` (2,096),
 `dtmod.sh` (1,912) y `user.sh` (1,470). Esta réplica **no** copia
-eso: Fernando pidió simple, solo Termius. v3.3 tiene las mismas funciones que v3.2, solo cambia la vista (neón).
+eso: Fernando pidió simple, solo Termius. v3.4 tiene las mismas funciones que v3.3, solo cambia la vista (neón en los submenús).
+
+## Cambios en v3.4 (solo vista, submenús neón estilo DARNIX)
+
+Ningún cambio funcional: mismo motor, mismas cuentas, mismos puertos, mismos menús [1]–[7], [88] y [0] en el mismo orden, mismos números y etiquetas en cada submenú. Solo se ven distinto:
+
+1. **Títulos de submenú en caja amarilla/naranja** estilo DARNIX (solo ASCII, seguro en Termius): GESTION DE CUENTAS SSH / VPN, ADMINISTRACION XRAY / V2RAY, MOTOR UNIFICADO, DOMINIO Y BANNER, SISTEMA Y SEGURIDAD, AJUSTES DEL PANEL, y las pantallas de crear/eliminar/lista/backup de SSH y de dominio.
+2. **Opciones con `>`** estilo DARNIX: `[1] > Crear nuevo usuario...`, `[0] > Volver`, en colores neón alternos; `[0]` y `[88]` en rojo.
+3. **Pie rojo bajo cada submenú:** `PULSA ENTER PARA VOLVER AL MENU ANTERIOR`, y el prompt `Selecciona una opcion:` en amarillo en negrita.
+4. **Barras de uso en el menú principal:** RAM y DISCO como `[|||||.....] 363M/961M (38%)`, CPU como carga, y barra roja al final: `VERSION SCRIPT: LICHT PANEL v3.4`.
+5. **Se quitó la línea duplicada `FEERLICHT VPS PREMIUM`** que salía sola bajo el arte ASCII de LICHT; el arte y la línea de título `LICHT PANEL — FEERLICHT VPS PREMIUM v3.4` se quedan.
+6. **Dos columnas: NO se hizo.** En Termius reordenaría visualmente las opciones y podría confundir; el menú principal sigue en una columna.
+
+Para actualizar un Droplet que ya tiene v3.3 instalado (con dominio, motor y cuentas), basta correr de nuevo el comando de una línea: baja v3.4 de GitHub y `install.sh` conserva `config` y las bases de datos.
 
 ## Cambios en v3.3 (solo vista, estilo neón como Golbert)
 
@@ -149,7 +162,7 @@ feerlicht-panel-v3/
 ├── install.sh          Instalador local (SFTP): copia todo a /etc/feerlicht-panel-v3/ y crea `feerlicht`
 ├── install-remote.sh   Instalador remoto en una línea (estilo Golbert, sin llave):
 │                       baja el panel de TU repo de GitHub y corre install.sh
-├── licht-panel-v3.3.zip  Zip compartible: panel.sh, install.sh, README.md y core/
+├── licht-panel-v3.4.zip  Zip compartible: panel.sh, install.sh, README.md y core/
 │                       (sin secretos, sin bases de datos de prueba)
 ├── README.md           Esta guía
 └── core/
@@ -202,7 +215,7 @@ copiado de Golbert.
 ## Menú principal (igual que Golbert v2.3 / FEERLICHT v2)
 
 ```
-  LICHT PANEL — FEERLICHT VPS PREMIUM v3.3
+  LICHT PANEL — FEERLICHT VPS PREMIUM v3.4
   OS, IP, Dominio, CPU/RAM, Usuarios creados / en línea
   Cuentas: SSH / VMESS / VLESS / TROJAN
   SSH [ON]  HAPROXY [ON]  XRAY [ON/OFF]  NGINX [ON]  SSH-WS [ON]  SSL/TLS [ON]
@@ -421,7 +434,7 @@ Pasos previos, una sola vez:
    repo** (en la raíz del repo): `panel.sh`, `install.sh`,
    `install-remote.sh`, `README.md` y la carpeta `core/`.
    Puedes subirlo desde la web de GitHub (Add file → Upload files)
-   o con git desde tu PC. El zip `licht-panel-v3.3.zip` trae todo
+   o con git desde tu PC. El zip `licht-panel-v3.4.zip` trae todo
    junto para subirlo.
 3. **Reemplaza `feerlicht` por tu usuario de GitHub** en dos
    lugares: en el comando de una línea de arriba, y en la línea
@@ -449,7 +462,7 @@ Golbert, para no tener que subir nada por SFTP.
 
 ## Cómo instalarlo en otra VPS (compartible, portable)
 
-El zip `licht-panel-v3.3.zip` (o la carpeta `feerlicht-panel-v3/`)
+El zip `licht-panel-v3.4.zip` (o la carpeta `feerlicht-panel-v3/`)
 no trae ningún dominio, IP, usuario, contraseña, llave ni token
 real: todo se detecta o se pide en pantalla. Sirve en **cualquier
 VPS limpia con Ubuntu 24.04 y acceso root** — AWS, DigitalOcean,
@@ -465,7 +478,7 @@ Pasos, uno a la vez, como root en Termius:
    llegan al servidor.
 2. **Subir el panel:** por SFTP, sube el zip (o toda la carpeta
    `feerlicht-panel-v3/`) a `/root/`. Si subiste el zip, descomprímelo
-   ahí: `cd /root && unzip licht-panel-v3.3.zip`.
+   ahí: `cd /root && unzip licht-panel-v3.4.zip`.
 3. **Instalar:**
    ```bash
    cd /root/feerlicht-panel-v3
@@ -534,7 +547,7 @@ IP pública compartida de Cloudflare (no es de nadie).
 
 ## Qué está fuera de alcance a propósito
 
-| Golbert | FEERLICHT v3.3 |
+| Golbert | FEERLICHT v3.4 |
 |---|---|
 | Menú principal y submenú SSH v2.2 | Igual, mismo orden y misma ficha |
 | Estructura modular (un archivo por módulo) | Igual, en `core/` |

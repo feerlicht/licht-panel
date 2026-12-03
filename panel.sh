@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  FEERLICHT - PANEL DE CONTROL VPS  v3.3 (MODULAR, simple, solo Termius)
+#  FEERLICHT - PANEL DE CONTROL VPS  v3.4 (MODULAR, simple, solo Termius)
 #  Panel propio, escrito desde cero para Ubuntu 24.04 en DigitalOcean
 #  (Droplet, usuario root, instalacion limpia). Sin llave de licencia,
 #  sin codigo de Golbert (no lo tenemos) y sin copiar DARNIX.
@@ -60,8 +60,8 @@
 #    Nunca se bloquea el motor por un fallo de Xray.
 # ============================================================================
 set -u
-VERSION="FEERLICHT v3.3"
-PANEL_NOMBRE="LICHT PANEL — FEERLICHT VPS PREMIUM v3.3"
+VERSION="FEERLICHT v3.4"
+PANEL_NOMBRE="LICHT PANEL — FEERLICHT VPS PREMIUM v3.4"
 
 # --- Modo prueba ------------------------------------------------------------
 DRYRUN=0
@@ -140,7 +140,7 @@ main() {
   if [ -z "$DOMAIN" ] && [ "$TESTMODE" = "0" ]; then
     linea_neon "$NEON_MAGENTA"
     banner_licht
-    printf '%s  PRIMER USO - FEERLICHT v3.3%s\n' "$NEON_BOLD" "$NEON_RESET"
+    printf '%s  PRIMER USO - FEERLICHT v3.4%s\n' "$NEON_BOLD" "$NEON_RESET"
     linea_neon "$NEON_CYAN"
     echo "  IP detectada: ${VPS_IP:-no detectada}"
     echo "  Escribe tu dominio (ej. digital.tudominio.com) o pulsa"

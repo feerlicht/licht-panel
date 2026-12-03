@@ -18,41 +18,23 @@
 
 sshws_instalar() {
   if [ "${DRYRUN:-0}" = "1" ]; then
-    echo "[DRY-RUN] ssh-ws: binario /usr/bin/ssh-ws si existe, si no Python /usr/local/bin/feerlicht-ws-proxy.py (10015,10080)"
+    echo "[DRY-RUN] ssh-ws: Python con soporte NIGX-RAY / payload doble (10015,10080)"
     return 0
   fi
-  # --- Camino binario (v3.6, preferido si ya esta en el VPS) ---
-  if [ -x /usr/bin/ssh-ws ]; then
-    cat > /etc/systemd/system/ssh-ws.service <<SVCEOF
-[Unit]
-Description=Feerlicht SSH-WS binario (10015) -> SSH 22
-After=network.target ssh.service
-[Service]
-ExecStart=/usr/bin/ssh-ws -b 0.0.0.0 -p 10015 -t 127.0.0.1:22 -l /var/log/ssh-ws.log --auth-log /var/log/auth.log --api-port 8081
-Restart=always
-RestartSec=3
-[Install]
-WantedBy=multi-user.target
-SVCEOF
-    systemctl daemon-reload 2>/dev/null || true
-    systemctl enable ssh-ws 2>/dev/null || true
-    echo "Servicio ssh-ws creado: binario /usr/bin/ssh-ws (DARNIX v1.3) en 10015."
-    return 0
-  fi
-  # --- Camino Python (respaldo, como v3.2-v3.5) ---
+  # v3.6 + NIGX: usamos siempre el Python mejorado (soporta payload doble
+  # estilo Venom: HEAD + NIGX-RAY + X-Pass). El binario se deja de lado
+  # por ahora para que el nuevo método funcione de una.
   local proxy="/usr/local/bin/feerlicht-ws-proxy.py"
-  if [ ! -f "$proxy" ]; then
-    if [ -f "${PANEL_DIR:-/etc/feerlicht-panel-v3}/core/ws_proxy.py" ]; then
-      cp "${PANEL_DIR:-/etc/feerlicht-panel-v3}/core/ws_proxy.py" "$proxy"
-      chmod 755 "$proxy"
-    else
-      echo "ERROR: no se encontro ws_proxy.py para instalar ssh-ws."
-      return 1
-    fi
+  if [ -f "${PANEL_DIR:-/etc/feerlicht-panel-v3}/core/ws_proxy.py" ]; then
+    cp "${PANEL_DIR:-/etc/feerlicht-panel-v3}/core/ws_proxy.py" "$proxy"
+    chmod 755 "$proxy"
+  elif [ ! -f "$proxy" ]; then
+    echo "ERROR: no se encontro ws_proxy.py para instalar ssh-ws."
+    return 1
   fi
   cat > /etc/systemd/system/ssh-ws.service <<SVCEOF
 [Unit]
-Description=Feerlicht SSH-WS (10015,10080) -> SSH 22
+Description=Feerlicht SSH-WS Python (NIGX + payload doble) 10015,10080 -> SSH 22
 After=network.target ssh.service
 [Service]
 Environment="SSHWS_PORTS=10015,10080"
@@ -64,7 +46,7 @@ WantedBy=multi-user.target
 SVCEOF
   systemctl daemon-reload 2>/dev/null || true
   systemctl enable ssh-ws 2>/dev/null || true
-  echo "Servicio ssh-ws creado: Python $proxy (puertos 10015,10080)."
+  echo "Servicio ssh-ws creado: Python $proxy (soporta NIGX-RAY / payload doble)."
 }
 
 sshws_pro_instalar() {

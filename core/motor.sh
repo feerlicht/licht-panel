@@ -1,4 +1,4 @@
-# FEERLICHT v3.4 - core/motor.sh
+# FEERLICHT v3.5 - core/motor.sh
 # Motor unificado HAProxy + SSH-WS (+ Xray opcional).
 # v3.2: UN SOLO frontend multi_front (80 + 443) con ACLs por payload,
 # como en el analisis de Golbert (05-haproxy.txt), pero con codigo

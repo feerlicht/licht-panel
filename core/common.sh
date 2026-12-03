@@ -1,4 +1,4 @@
-# LICHT PANEL v3.4 - core/common.sh
+# LICHT PANEL v3.5 - core/common.sh
 # Utilidades, config, cabecera y contadores. Sin licencias ni tokens.
 
 
@@ -299,7 +299,7 @@ usuarios_en_linea() {
   who 2>/dev/null | awk '{print $1}' | sort -u | wc -l | tr -d ' '
 }
 
-# --- Cabecera principal (estilo Golbert, neon v3.4) ---------------------------
+# --- Cabecera principal (estilo Golbert, neon v3.5) ---------------------------
 
 cabecera() {
   clear

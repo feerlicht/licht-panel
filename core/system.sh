@@ -1,4 +1,4 @@
-# FEERLICHT v3.4 - core/system.sh
+# FEERLICHT v3.5 - core/system.sh
 # Sistema y seguridad, ajustes del panel y desinstalacion.
 
 menu_sistema() {

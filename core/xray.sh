@@ -1,4 +1,4 @@
-# FEERLICHT v3.4 - core/xray.sh
+# FEERLICHT v3.5 - core/xray.sh
 # Xray opcional, un proceso por protocolo (como DARNIX).
 # VMess 10001 /vmess-ws, VLESS 10002 /vless-ws, Trojan 10003 /trojan-ws.
 # Siempre se prueba con: xray run -test -format json -c

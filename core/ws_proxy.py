@@ -1,11 +1,29 @@
 #!/usr/bin/env python3
 """Proxy WebSocket: 101 -> SSH 127.0.0.1:22. Solo libreria estandar.
 Handshake RFC6455 (Sec-WebSocket-Accept) si viene Sec-WebSocket-Key;
-sin llave responde 101 simple (payload HTTP Custom). Despues del
-101 autodetecta: datos crudos "SSH-" se pasan tal cual; frames
-WebSocket se desempaquetan (unmask, 126/127, fragmentacion,
-ping->pong, close) y las respuestas de SSH se reempaquetan en
-frames binarios 0x82. Heredado de FEERLICHT v1.4 (Ohio)."""
+sin llave responde 101 simple (payload HTTP Custom).
+
+v3.5 (fix SSL/TLS Proxy + Custom Payload, 2026-12-03, Ohio y Ocean):
+Despues del 101 el cliente (HTTP Injector) espera SSH CRUDO, no
+frames WebSocket. v3.4 reempaquetaba las respuestas de sshd en
+frames binarios 0x82, y el Injector las leia como si fueran un
+paquete SSH: el primer frame empezaba con bytes que no son
+"SSH-2.0-", y fallaba con "Illegal packet size (Packet Length:
+1231976033) (Packet Content: Inval)" -- 1231976033 es 0x496E7661,
+ASCII "Inva", o sea, no era un banner SSH limpio.
+Ahora, estilo Golbert (04-sshws-proxy.txt, relay() +
+_find_ssh_offset()): despues del 101 se lee el primer dato del
+cliente, si viene en un frame WebSocket se desempaqueta (unmask,
+126/127, ping->pong), se busca "SSH-" en lo desempaquetado y se
+pasa a sshd SOLO desde ahi; despues de eso el relevo es CRUDO en
+los dos sentidos (pipe), sin reempaquetar nada en frames. El
+banner de sshd llega al cliente tal cual, "SSH-2.0-...", y el
+cliente lo entiende. Si el cliente no manda nada en 5 s (espera
+el banner del servidor), el relevo crudo empieza vacio y el
+banner de sshd pasa igual.
+Puertos, 101 con "Server: cloudflare", timeouts y helpers sin
+cambio: 127.0.0.1:10015,10080 -> SSH 127.0.0.1:22, buffer 65536,
+idle 600 s. Heredado de FEERLICHT v1.4 (Ohio)."""
 import base64, hashlib, os, socket, struct, sys, threading
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 # v3.2 (del analisis 04-sshws-proxy.txt): el proxy escucha en
@@ -30,6 +48,8 @@ def pipe(src, dst, first=b""):
         except OSError: pass
 
 def send_ws_frame(sock, payload, opcode=0x82):
+    """Solo para respuestas de control (pong 0x8A, close 0x88).
+    v3.5: NUNCA se usa para los datos SSH (eso era el bug)."""
     h = bytearray([opcode])
     n = len(payload)
     if n < 126: h.append(n)
@@ -47,55 +67,99 @@ class Buf:
             self.buf += c
         out = bytes(self.buf[:n]); del self.buf[:n]; return out
 
-def ws_to_ssh(reader, ssh, client):
+def _looks_like_ws_frame(chunk):
+    """True si el chunk parece un frame WebSocket cliente->servidor:
+    FIN + opcode 0/1/2/8/9/10, sin bits RSV, y con mascara (los
+    frames del cliente siempre van enmascarados). Un banner crudo
+    "SSH-..." empieza con 0x53 ('S') y no pasa este filtro; un
+    paquete SSH binario tipico empieza con 0x00 y tampoco."""
+    if len(chunk) < 2: return False
+    b0, b1 = chunk[0], chunk[1]
+    if (b0 & 0x70) != 0: return False
+    if (b0 & 0x0F) not in (0x0, 0x1, 0x2, 0x8, 0x9, 0xA): return False
+    if not (b1 & 0x80): return False
+    return True
+
+def _read_ws_frame(reader):
+    """Lee un frame WebSocket de `reader` (Buf). Devuelve
+    (opcode, payload desempaquetado) o (None, None) si se acabo."""
+    head = reader.read_exact(2)
+    if head is None: return None, None
+    b0, b1 = head[0], head[1]
+    opcode = b0 & 0x0F; masked = bool(b1 & 0x80); length = b1 & 0x7F
+    if length == 126:
+        ext = reader.read_exact(2)
+        if ext is None: return None, None
+        length = struct.unpack(">H", ext)[0]
+    elif length == 127:
+        ext = reader.read_exact(8)
+        if ext is None: return None, None
+        length = struct.unpack(">Q", ext)[0]
+    mask = b""
+    if masked:
+        mask = reader.read_exact(4)
+        if mask is None: return None, None
+    payload = reader.read_exact(length) if length else b""
+    if payload is None: return None, None
+    if masked and payload:
+        payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+    return opcode, payload
+
+def _decode_initial_ssh(client):
+    """Despues del 101, lee el primer dato del cliente y devuelve
+    los bytes SSH limpios para pasar a sshd, o None si no llego
+    nada en 5 s (el cliente espera el banner del servidor).
+    - Crudo "SSH-...": se devuelve tal cual.
+    - Frame WebSocket: se desempaqueta, se responde pong a los
+      ping (0x9 -> 0x8A, unica excepcion con frames) y se busca
+      "SSH-" en el payload; se devuelve solo desde ahi.
+    - Cualquier otro dato: se busca "SSH-" y se corta lo anterior;
+      si no hay "SSH-", se devuelve tal cual (fallback crudo)."""
+    client.settimeout(5)
     try:
+        first = client.recv(4096)
+    except (socket.timeout, OSError):
+        first = b""
+    finally:
+        try: client.settimeout(None)
+        except OSError: pass
+    if not first:
+        return None
+    if first.startswith(b"SSH-"):
+        return first
+    if not _looks_like_ws_frame(first):
+        off = _find_ssh_offset(first)
+        return first[off:] if off != -1 else first
+    # Frames WebSocket: desempaquetar hasta encontrar el banner SSH.
+    client.settimeout(5)
+    payload_acc = bytearray()
+    try:
+        reader = Buf(client, initial=first)
         while True:
-            head = reader.read_exact(2)
-            if head is None: break
-            b0, b1 = head[0], head[1]
-            opcode = b0 & 0x0F; masked = bool(b1 & 0x80); length = b1 & 0x7F
-            if length == 126:
-                ext = reader.read_exact(2)
-                if ext is None: break
-                length = struct.unpack(">H", ext)[0]
-            elif length == 127:
-                ext = reader.read_exact(8)
-                if ext is None: break
-                length = struct.unpack(">Q", ext)[0]
-            mask = b""
-            if masked:
-                mask = reader.read_exact(4)
-                if mask is None: break
-            payload = reader.read_exact(length) if length else b""
-            if payload is None: break
-            if masked and payload:
-                payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
-            if opcode == 0x9:
+            try:
+                opcode, payload = _read_ws_frame(reader)
+            except (socket.timeout, OSError):
+                break
+            if opcode is None:
+                break
+            if opcode == 0x9:  # ping -> pong (frame de control)
                 try: send_ws_frame(client, payload, opcode=0x8A)
                 except OSError: break
                 continue
-            if opcode == 0x8:
-                try: send_ws_frame(client, b"", opcode=0x88)
-                except OSError: pass
+            if opcode == 0x8:  # close
                 break
-            if opcode in (0x0, 0x1, 0x2) and payload:
-                try: ssh.sendall(payload)
-                except OSError: break
-    except OSError: pass
+            if opcode in (0x0, 0x1, 0x2):
+                payload_acc += payload
+                off = _find_ssh_offset(bytes(payload_acc))
+                if off != -1:
+                    return bytes(payload_acc[off:])
+                if len(payload_acc) > 8192:
+                    return bytes(payload_acc)
+                continue
     finally:
-        try: ssh.shutdown(socket.SHUT_WR)
+        try: client.settimeout(None)
         except OSError: pass
-
-def ssh_to_ws(ssh, client):
-    try:
-        while True:
-            d = ssh.recv(4096)
-            if not d: break
-            send_ws_frame(client, d, opcode=0x82)
-    except OSError: pass
-    finally:
-        try: client.shutdown(socket.SHUT_WR)
-        except OSError: pass
+    return bytes(payload_acc) if payload_acc else None
 
 def handle(client, ssh_port=22):
     try:
@@ -123,23 +187,13 @@ def handle(client, ssh_port=22):
             if first: resp += ("Sec-WebSocket-Protocol: " + first + "\r\n").encode()
         resp += b"\r\n"
         client.sendall(resp)
-        client.settimeout(5)
-        try: first = client.recv(4096)
-        except (socket.timeout, OSError): first = b""
-        client.settimeout(None)
-        if not first:
-            t1 = threading.Thread(target=pipe, args=(client, ssh), daemon=True)
-            t2 = threading.Thread(target=pipe, args=(ssh, client), daemon=True)
-        elif first.startswith(b"SSH-"):
-            t1 = threading.Thread(target=pipe, args=(client, ssh, first), daemon=True)
-            t2 = threading.Thread(target=pipe, args=(ssh, client), daemon=True)
-        elif (first[0] & 0x70) == 0 and (first[0] & 0x0F) in (0x0, 0x1, 0x2, 0x8, 0x9, 0xA):
-            r = Buf(client, initial=first)
-            t1 = threading.Thread(target=ws_to_ssh, args=(r, ssh, client), daemon=True)
-            t2 = threading.Thread(target=ssh_to_ws, args=(ssh, client), daemon=True)
-        else:
-            t1 = threading.Thread(target=pipe, args=(client, ssh, first), daemon=True)
-            t2 = threading.Thread(target=pipe, args=(ssh, client), daemon=True)
+        # v3.5: decodificar el primer dato (WS o crudo, cortar a
+        # "SSH-") y de ahi en adelante relevo CRUDO en ambos
+        # sentidos. Ya no se reempaquetan las respuestas de sshd
+        # en frames 0x82: el Injector las espera crudas.
+        first = _decode_initial_ssh(client)
+        t1 = threading.Thread(target=pipe, args=(client, ssh, first or b""), daemon=True)
+        t2 = threading.Thread(target=pipe, args=(ssh, client), daemon=True)
         t1.start(); t2.start(); t1.join(); t2.join()
     except OSError: pass
     finally:
@@ -221,7 +275,14 @@ def _find_ssh_offset(buf):
     return buf.find(b"SSH-")
 
 def relay(client, target, initial=b"", direct_ssh=False):
-    """relay(cliente, destino): copia en ambos sentidos hasta cerrar."""
+    """relay(cliente, destino): copia en ambos sentidos hasta cerrar.
+    v3.5: relevo CRUDO (estilo Golbert). Si `initial` trae un
+    banner SSH, se corta lo anterior a "SSH-" antes de pasarlo;
+    si `direct_ssh` es True, se pasa tal cual."""
+    if initial and not direct_ssh:
+        off = _find_ssh_offset(initial)
+        if off != -1:
+            initial = initial[off:]
     t1 = threading.Thread(target=pipe, args=(client, target, initial), daemon=True)
     t2 = threading.Thread(target=pipe, args=(target, client), daemon=True)
     t1.start(); t2.start(); t1.join(); t2.join()

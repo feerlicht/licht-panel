@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  FEERLICHT - PANEL DE CONTROL VPS  v3.4 (MODULAR, simple, solo Termius)
+#  FEERLICHT - PANEL DE CONTROL VPS  v3.5 (MODULAR, simple, solo Termius)
 #  Panel propio, escrito desde cero para Ubuntu 24.04 en DigitalOcean
 #  (Droplet, usuario root, instalacion limpia). Sin llave de licencia,
 #  sin codigo de Golbert (no lo tenemos) y sin copiar DARNIX.
@@ -48,8 +48,9 @@
 #    Puertos 2082/8080: frontends extra opcionales, solo a ssh-ws.
 #    ssh-ws: servicio ssh-ws, proxy Python en 127.0.0.1:10015,10080
 #    ssh-ws: proxy Python en 127.0.0.1:10015, handshake RFC6455
-#            completo + desempaquetado de frames WebSocket de Cloudflare
-#            (heredado de FEERLICHT v1.4, que lo probo en Ohio).
+#            completo + desempaquetado del primer frame WebSocket;
+#            v3.5: despues del 101 el relevo es CRUDO (sin frames
+#            0x82), estilo Golbert, para SSL/TLS Proxy + Payload.
 #    Xray: un proceso por protocolo (como DARNIX), configs en
 #          /etc/xray/<proto>/config.json, puertos 10001 VMess,
 #          10002 VLESS, 10003 Trojan WS, 10007 Trojan gRPC.
@@ -60,8 +61,8 @@
 #    Nunca se bloquea el motor por un fallo de Xray.
 # ============================================================================
 set -u
-VERSION="FEERLICHT v3.4"
-PANEL_NOMBRE="LICHT PANEL — FEERLICHT VPS PREMIUM v3.4"
+VERSION="FEERLICHT v3.5"
+PANEL_NOMBRE="LICHT PANEL — FEERLICHT VPS PREMIUM v3.5"
 
 # --- Modo prueba ------------------------------------------------------------
 DRYRUN=0
@@ -140,7 +141,7 @@ main() {
   if [ -z "$DOMAIN" ] && [ "$TESTMODE" = "0" ]; then
     linea_neon "$NEON_MAGENTA"
     banner_licht
-    printf '%s  PRIMER USO - FEERLICHT v3.4%s\n' "$NEON_BOLD" "$NEON_RESET"
+    printf '%s  PRIMER USO - FEERLICHT v3.5%s\n' "$NEON_BOLD" "$NEON_RESET"
     linea_neon "$NEON_CYAN"
     echo "  IP detectada: ${VPS_IP:-no detectada}"
     echo "  Escribe tu dominio (ej. digital.tudominio.com) o pulsa"

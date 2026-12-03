@@ -1,8 +1,8 @@
-# LICHT PANEL — FEERLICHT VPS PREMIUM v3.4 (MODULAR, simple, solo Termius)
+# LICHT PANEL — FEERLICHT VPS PREMIUM v3.5 (MODULAR, simple, solo Termius)
 
 **LICHT PANEL** es la firma de Fernando; FEERLICHT es el subtítulo.
 El encabezado de todos los menús dice `LICHT PANEL — FEERLICHT VPS
-PREMIUM v3.4`. El panel es portable: no trae ningún dominio, IP,
+PREMIUM v3.5`. El panel es portable: no trae ningún dominio, IP,
 usuario, contraseña, llave ni token real — todo se detecta o se pide
 en pantalla — así que el mismo zip sirve en cualquier VPS limpia
 con Ubuntu 24.04 y root (ver "Cómo instalarlo en otra VPS").
@@ -19,6 +19,16 @@ Golbert completo tiene 27,148 líneas; los módulos más grandes son
 `webpanel.sh` (2,897), `bot.sh` (2,202), `master.py` (2,096),
 `dtmod.sh` (1,912) y `user.sh` (1,470). Esta réplica **no** copia
 eso: Fernando pidió simple, solo Termius. v3.4 tiene las mismas funciones que v3.3, solo cambia la vista (neón en los submenús).
+
+## Cambios en v3.5 (fix SSL/TLS Proxy + Custom Payload, 2026-12-03)
+
+**El bug:** en Ohio y Ocean (LICHT v3.4) el modo SSL/TLS Proxy → SSH (Custom Payload) de HTTP Injector llegaba al 101 pero luego fallaba con `Illegal packet size (Packet Length: 1231976033) (Packet Content: Inval)` — 1231976033 es 0x496E7661, ASCII "Inva", o sea que el Injector no recibía un banner SSH limpio. En Lupita (DARNIX) ese mismo modo sí funciona. El método Telcel por puerto 80 sí conectaba en Ocean, así que el fallo era solo este modo.
+
+**La causa:** `core/ws_proxy.py` v3.4, después del 101, reempaquetaba las respuestas de sshd en frames WebSocket binarios 0x82. El Injector, en ese modo, espera SSH crudo después del 101, no frames, así que leía el frame como si fuera un paquete SSH y fallaba.
+
+**El fix (solo `core/ws_proxy.py`, nada de menús ni vista):** estilo Golbert (`relay()` + `_find_ssh_offset()`): después del 101 se lee el primer dato del cliente; si viene en un frame WebSocket se desempaqueta (unmask, 126/127, ping → pong con frame 0x8A, única excepción), se busca `SSH-` y se pasa a sshd solo desde ahí; después de eso el relevo es crudo en los dos sentidos, sin reempaquetar nada. El banner de sshd llega al cliente tal cual, `SSH-2.0-...`. Si el cliente no manda nada en 5 s (espera el banner del servidor), el relevo crudo empieza vacío. Puertos (10015,10080), 101 con `Server: cloudflare`, timeouts y helpers sin cambio.
+
+**Para actualizar Ohio / Ocean:** subir v3.5 al repo, reinstalar con el comando de una línea (conserva dominio, config y cuentas), y luego en el panel [4] → [1] reinstalar el motor para que `ssh-ws` tome el nuevo `ws_proxy.py` (o `systemctl restart ssh-ws`). Después probar en Injector el modo SSL/TLS Proxy → SSH (Custom Payload) con SNI www.fahorro.com.
 
 ## Cambios en v3.4 (solo vista, submenús neón estilo DARNIX)
 
@@ -162,7 +172,7 @@ feerlicht-panel-v3/
 ├── install.sh          Instalador local (SFTP): copia todo a /etc/feerlicht-panel-v3/ y crea `feerlicht`
 ├── install-remote.sh   Instalador remoto en una línea (estilo Golbert, sin llave):
 │                       baja el panel de TU repo de GitHub y corre install.sh
-├── licht-panel-v3.4.zip  Zip compartible: panel.sh, install.sh, README.md y core/
+├── licht-panel-v3.5.zip  Zip compartible: panel.sh, install.sh, README.md y core/
 │                       (sin secretos, sin bases de datos de prueba)
 ├── README.md           Esta guía
 └── core/
@@ -215,7 +225,7 @@ copiado de Golbert.
 ## Menú principal (igual que Golbert v2.3 / FEERLICHT v2)
 
 ```
-  LICHT PANEL — FEERLICHT VPS PREMIUM v3.4
+  LICHT PANEL — FEERLICHT VPS PREMIUM v3.5
   OS, IP, Dominio, CPU/RAM, Usuarios creados / en línea
   Cuentas: SSH / VMESS / VLESS / TROJAN
   SSH [ON]  HAPROXY [ON]  XRAY [ON/OFF]  NGINX [ON]  SSH-WS [ON]  SSL/TLS [ON]
@@ -434,7 +444,7 @@ Pasos previos, una sola vez:
    repo** (en la raíz del repo): `panel.sh`, `install.sh`,
    `install-remote.sh`, `README.md` y la carpeta `core/`.
    Puedes subirlo desde la web de GitHub (Add file → Upload files)
-   o con git desde tu PC. El zip `licht-panel-v3.4.zip` trae todo
+   o con git desde tu PC. El zip `licht-panel-v3.5.zip` trae todo
    junto para subirlo.
 3. **Reemplaza `feerlicht` por tu usuario de GitHub** en dos
    lugares: en el comando de una línea de arriba, y en la línea
@@ -462,7 +472,7 @@ Golbert, para no tener que subir nada por SFTP.
 
 ## Cómo instalarlo en otra VPS (compartible, portable)
 
-El zip `licht-panel-v3.4.zip` (o la carpeta `feerlicht-panel-v3/`)
+El zip `licht-panel-v3.5.zip` (o la carpeta `feerlicht-panel-v3/`)
 no trae ningún dominio, IP, usuario, contraseña, llave ni token
 real: todo se detecta o se pide en pantalla. Sirve en **cualquier
 VPS limpia con Ubuntu 24.04 y acceso root** — AWS, DigitalOcean,
@@ -478,7 +488,7 @@ Pasos, uno a la vez, como root en Termius:
    llegan al servidor.
 2. **Subir el panel:** por SFTP, sube el zip (o toda la carpeta
    `feerlicht-panel-v3/`) a `/root/`. Si subiste el zip, descomprímelo
-   ahí: `cd /root && unzip licht-panel-v3.4.zip`.
+   ahí: `cd /root && unzip licht-panel-v3.5.zip`.
 3. **Instalar:**
    ```bash
    cd /root/feerlicht-panel-v3
@@ -547,7 +557,7 @@ IP pública compartida de Cloudflare (no es de nadie).
 
 ## Qué está fuera de alcance a propósito
 
-| Golbert | FEERLICHT v3.4 |
+| Golbert | FEERLICHT v3.5 |
 |---|---|
 | Menú principal y submenú SSH v2.2 | Igual, mismo orden y misma ficha |
 | Estructura modular (un archivo por módulo) | Igual, en `core/` |

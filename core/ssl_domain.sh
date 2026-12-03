@@ -1,4 +1,4 @@
-# FEERLICHT v3.2 - core/ssl_domain.sh
+# FEERLICHT v3.4 - core/ssl_domain.sh
 # Dominio y SSL. Orden Cloudflare: GRIS (Solo DNS) -> configurar
 # dominio en el panel -> NARANJA (Proxied). Si esta en Proxied,
 # SSL autofirmado de 10 anos; si esta en gris, Let's Encrypt.
@@ -22,17 +22,16 @@ es_ip_cloudflare() {
 
 dominio_configurar() {
   local dominio resuelve usar_auto
-  echo "=============================================================="
-  echo "  GESTOR DE DOMINIO Y CERTIFICADO SSL"
-  echo "=============================================================="
-  echo "  Dominio actual: ${DOMAIN:-sin configurar}"
-  echo "  [1] Configurar Nuevo Subdominio y Certificar SSL"
-  echo "  [2] Re-certificar / Renovar Subdominio actual"
-  echo "  [3] Ver Estado y Dias Restantes"
-  echo "  [4] Activar / Reparar Hook de Auto-Renovacion Certbot"
-  echo "  [0] Volver"
-  echo "--------------------------------------------------------------"
-  read -r -p "Selecciona una opcion: " op
+  titulo_submenu "GESTOR DE DOMINIO Y CERTIFICADO SSL"
+  printf '%s  Dominio actual: %s%s\n' "$NEON_CYAN" "${DOMAIN:-sin configurar}" "$NEON_RESET"
+  opcion_neon 1 "Configurar Nuevo Subdominio y Certificar SSL"
+  opcion_neon 2 "Re-certificar / Renovar Subdominio actual"
+  opcion_neon 3 "Ver Estado y Dias Restantes"
+  opcion_neon 4 "Activar / Reparar Hook de Auto-Renovacion Certbot"
+  opcion_neon 0 "Volver"
+  pie_submenu
+  printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+  read -r op
   case "$op" in
     1)
       read -r -p "Subdominio (ej. digital.tudominio.com): " dominio
@@ -152,18 +151,17 @@ menu_dominio() {
   local op
   while true; do
     clear
-    echo "=============================================================="
-    echo "  DOMINIO Y BANNER (v3 simple, solo Termius)"
-    echo "=============================================================="
-    echo "  Dominio actual: ${DOMAIN:-sin configurar}"
-    echo "=============================================================="
-    echo "  [1] Gestor de Dominio y Certificado SSL"
-    echo "  [2] Configurar Banner HTML"
-    echo "  [3] Bot de Telegram (no incluido en v3)"
-    echo "  [4] Panel Web (no incluido en v3)"
-    echo "  [0] Volver"
-    echo "=============================================================="
-    read -r -p "Selecciona una opcion: " op
+    titulo_submenu "DOMINIO Y BANNER (v3 simple, solo Termius)"
+    printf '%s  Dominio actual: %s%s\n' "$NEON_CYAN" "${DOMAIN:-sin configurar}" "$NEON_RESET"
+    linea_neon "$NEON_CYAN"
+    opcion_neon 1 "Gestor de Dominio y Certificado SSL"
+    opcion_neon 2 "Configurar Banner HTML"
+    opcion_neon 3 "Bot de Telegram (no incluido en v3)"
+    opcion_neon 4 "Panel Web (no incluido en v3)"
+    opcion_neon 0 "Volver"
+    pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
     case "$op" in
       1) dominio_configurar ;;
       2) banner_html_configurar ;;

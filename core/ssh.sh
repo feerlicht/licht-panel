@@ -1,4 +1,4 @@
-# LICHT PANEL v3.2 - core/ssh.sh
+# LICHT PANEL v3.4 - core/ssh.sh
 # Gestion de cuentas SSH: crear, renovar, borrar, bloquear, lista,
 # online/kick, backup y banner. Las contrasenas NUNCA se guardan.
 # v3.1: una base por tipo (users.db normal, users_hwid.db, users_token.db,
@@ -45,9 +45,7 @@ ssh_borrar_registro() {
 ssh_ficha() {
   local u="$1" e="$2" g="$3" i="$4" s="$5" t="$6"
   local dom="${DOMAIN:-$VPS_IP}"
-  echo "=============================================================="
-  echo "  CUENTA SSH - FEERLICHT"
-  echo "=============================================================="
+  titulo_submenu "CUENTA SSH - FEERLICHT"
   echo "  Usuario    : $u"
   echo "  Pass       : (la que pusiste al crearla, no se guarda)"
   echo "  Tipo       : $t"
@@ -61,10 +59,10 @@ ssh_ficha() {
   echo "  SSH Directo: 22"
   echo "  WS / SSL   : 80, 443"
   echo "  SSL/TLS    : 443 (444 Stunnel no instalado en v3)"
-  echo "--------------------------------------------------------------"
+  linea_fina_neon
   echo "  PAYLOAD SUGERIDO (WS / HTTP):"
   echo "  GET / HTTP/1.1[crlf]Host: $dom[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf][crlf]"
-  echo "--------------------------------------------------------------"
+  linea_fina_neon
   echo "  HTTP Custom:"
   echo "    Payload Host : $dom"
   echo "    Proxy remoto : $CLOUDFLARE_PROXY:80"
@@ -78,16 +76,15 @@ ssh_ficha() {
 
 ssh_crear() {
   local tipo usuario clave clave2 dias minutos gb ip_limite expiracion
-  echo "=============================================================="
-  echo "  CREAR NUEVO USUARIO - Selecciona tipo de creacion:"
-  echo "=============================================================="
-  echo "  [1] Normal (Todo-en-uno)"
-  echo "  [2] HWID (Bloqueo por Dispositivo)"
-  echo "  [3] Token"
-  echo "  [4] Demo / Prueba (Por Minutos)"
-  echo "  [0] Volver"
-  echo "--------------------------------------------------------------"
-  read -r -p "Elige una opcion [1]: " tipo
+  titulo_submenu "CREAR NUEVO USUARIO - Selecciona tipo de creacion:"
+  opcion_neon 1 "Normal (Todo-en-uno)"
+  opcion_neon 2 "HWID (Bloqueo por Dispositivo)"
+  opcion_neon 3 "Token"
+  opcion_neon 4 "Demo / Prueba (Por Minutos)"
+  opcion_neon 0 "Volver"
+  pie_submenu
+  printf '%sElige una opcion [1]: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+  read -r tipo
   tipo="${tipo:-1}"
   case "$tipo" in
     1) tipo="normal" ;;
@@ -160,17 +157,16 @@ ssh_crear() {
 
 ssh_eliminar_menu() {
   local op usuario linea
-  echo "=============================================================="
-  echo "  MENU DE ELIMINACION DE USUARIOS"
-  echo "=============================================================="
-  echo "  [1] Eliminar un usuario especifico"
-  echo "  [2] Purga automatica (Eliminar TODOS los vencidos)"
-  echo "  [0] Volver"
-  echo "--------------------------------------------------------------"
-  echo "  --- Usuarios Registrados ---"
+  titulo_submenu "MENU DE ELIMINACION DE USUARIOS"
+  opcion_neon 1 "Eliminar un usuario especifico"
+  opcion_neon 2 "Purga automatica (Eliminar TODOS los vencidos)"
+  opcion_neon 0 "Volver"
+  linea_fina_neon
+  printf '%s  --- Usuarios Registrados ---%s\n' "$NEON_YELLOW" "$NEON_RESET"
   if [ -n "$(users_db_todos)" ]; then users_db_todos | cut -d'|' -f1 | sed 's/^/  /'; else echo "  (ninguno)"; fi
-  echo "--------------------------------------------------------------"
-  read -r -p "Selecciona una opcion: " op
+  pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
   case "$op" in
     1)
       read -r -p "Usuario a eliminar (Enter para cancelar): " usuario
@@ -291,9 +287,7 @@ ssh_bloquear_toggle() {
 }
 
 ssh_lista() {
-  echo "=============================================================="
-  echo "  LISTA DE USUARIOS Y VENCIMIENTOS"
-  echo "=============================================================="
+  titulo_submenu "LISTA DE USUARIOS Y VENCIMIENTOS"
   if [ -z "$(users_db_todos)" ]; then echo "No hay cuentas registradas."; pausa; return; fi
   printf "%-16s %-18s %-9s %-9s %-9s %-10s\n" "USUARIO" "EXPIRA" "DIAS" "LIMITE" "GB" "ESTADO"
   while IFS='|' read -r u e g i s t _c; do
@@ -309,9 +303,7 @@ EOF
 
 ssh_online_kick() {
   local usuario
-  echo "=============================================================="
-  echo "  USUARIOS CONECTADOS EN LINEA (Kick)"
-  echo "=============================================================="
+  titulo_submenu "USUARIOS CONECTADOS EN LINEA (Kick)"
   if [ "$DRYRUN" = "1" ]; then echo "[DRY-RUN] who / ss -tnp :22"; pausa; return; fi
   who 2>/dev/null || echo "Nadie conectado ahora."
   echo "--- Conexiones SSH establecidas ---"
@@ -326,13 +318,13 @@ ssh_online_kick() {
 
 ssh_backup_restaurar() {
   local op archivo
-  echo "=============================================================="
-  echo "  BACKUP / RESTAURAR BASE DE USUARIOS"
-  echo "=============================================================="
-  echo "  [1] Crear backup ahora"
-  echo "  [2] Restaurar un backup"
-  echo "  [0] Volver"
-  read -r -p "Selecciona una opcion: " op
+  titulo_submenu "BACKUP / RESTAURAR BASE DE USUARIOS"
+  opcion_neon 1 "Crear backup ahora"
+  opcion_neon 2 "Restaurar un backup"
+  opcion_neon 0 "Volver"
+  pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
   case "$op" in
     1)
       archivo="$DATA_DIR/backup-$(date +%Y%m%d-%H%M).tar.gz"
@@ -385,30 +377,29 @@ menu_ssh() {
   local op
   while true; do
     clear
-    echo "=============================================================="
-    echo "  GESTION DE CUENTAS SSH / VPN (v2.2 LTS)"
-    echo "=============================================================="
-    echo "  CUENTAS                          ACTIVIDAD"
-    echo "  TOTAL      $(contar_ssh total)              EN LINEA   $(usuarios_en_linea)"
-    echo "  ACTIVOS    $(contar_ssh activos)              CONEXIONES $(usuarios_en_linea)"
-    echo "  POR VENCER $(contar_ssh vencidos) en 7 d         MULTILOGIN sin excesos"
-    echo "  VENCIDOS   $(contar_ssh vencidos)              ULTIMO     $(users_db_todos | tail -n 1 | cut -d'|' -f1)"
-    echo "  BLOQUEADOS $(contar_ssh bloqueados)              TRAFICO    no medido en v3"
-    echo "=============================================================="
-    echo "  [1] Crear nuevo usuario (Normal/HWID/Token/Demo)"
-    echo "  [2] Eliminar usuario / Purga vencidos"
-    echo "  [3] Renovar usuario (Extender dias + Desbloqueo)"
-    echo "  [4] Cambiar contrasena"
-    echo "  [5] Establecer limite de conexiones"
-    echo "  [6] Detalles / Ficha completa de un usuario"
-    echo "  [7] Bloquear / Desbloquear cuenta"
-    echo "  [8] Lista de usuarios y vencimientos"
-    echo "  [9] Ver usuarios conectados en linea (Kick)"
-    echo "  [10] Backup / Restaurar base de usuarios"
-    echo "  [11] Agregar Banner"
-    echo "  [0] VOLVER al Menu Principal"
-    echo "=============================================================="
-    read -r -p "Selecciona una opcion: " op
+    titulo_submenu "GESTION DE CUENTAS SSH / VPN (v2.2 LTS)"
+    printf '%s  CUENTAS                          ACTIVIDAD%s\n' "$NEON_CYAN" "$NEON_RESET"
+    printf '%s  TOTAL      %s              EN LINEA   %s%s\n' "$NEON_CYAN" "$(contar_ssh total)" "$(usuarios_en_linea)" "$NEON_RESET"
+    printf '%s  ACTIVOS    %s              CONEXIONES %s%s\n' "$NEON_CYAN" "$(contar_ssh activos)" "$(usuarios_en_linea)" "$NEON_RESET"
+    printf '%s  POR VENCER %s en 7 d         MULTILOGIN sin excesos%s\n' "$NEON_CYAN" "$(contar_ssh vencidos)" "$NEON_RESET"
+    printf '%s  VENCIDOS   %s              ULTIMO     %s%s\n' "$NEON_CYAN" "$(contar_ssh vencidos)" "$(users_db_todos | tail -n 1 | cut -d'|' -f1)" "$NEON_RESET"
+    printf '%s  BLOQUEADOS %s              TRAFICO    no medido en v3%s\n' "$NEON_CYAN" "$(contar_ssh bloqueados)" "$NEON_RESET"
+    linea_neon "$NEON_CYAN"
+    opcion_neon 1 "Crear nuevo usuario (Normal/HWID/Token/Demo)"
+    opcion_neon 2 "Eliminar usuario / Purga vencidos"
+    opcion_neon 3 "Renovar usuario (Extender dias + Desbloqueo)"
+    opcion_neon 4 "Cambiar contrasena"
+    opcion_neon 5 "Establecer limite de conexiones"
+    opcion_neon 6 "Detalles / Ficha completa de un usuario"
+    opcion_neon 7 "Bloquear / Desbloquear cuenta"
+    opcion_neon 8 "Lista de usuarios y vencimientos"
+    opcion_neon 9 "Ver usuarios conectados en linea (Kick)"
+    opcion_neon 10 "Backup / Restaurar base de usuarios"
+    opcion_neon 11 "Agregar Banner"
+    opcion_neon 0 "VOLVER al Menu Principal"
+    pie_submenu
+    printf '%sSelecciona una opcion: %s' "$NEON_BOLD$NEON_YELLOW" "$NEON_RESET"
+    read -r op
     case "$op" in
       1) ssh_crear ;;
       2) ssh_eliminar_menu ;;
